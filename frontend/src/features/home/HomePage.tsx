@@ -1,6 +1,6 @@
 // Übersicht. Frage der Seite: Wie viel habe ich, und was ist heute zu tun?
 // Oben das Gesamtvermögen als grüne Leitfläche und daneben das Fällige (Sparpläne, bald endende
-// Kündigungsfristen), darunter der Vermögensverlauf (ab dem ersten Kontostand), Monatsfluss,
+// Kündigungsfristen), darunter der Vermögensverlauf (ab dem ersten Kontostand), Sparziele, nächste Termine, Monatsfluss,
 // Tages-Update, Bewegung heute (ohne Tageskurse: größte Positionen) und letzte Buchungen
 // (auf dem Handy eingeklappt).
 import { Suspense, lazy, useState } from 'react';
@@ -22,9 +22,10 @@ import {
   dayChange, largestPositions, monthFlow, planDates, portfolioTotals, recentBookings, signedAmount, token, topMovers,
 } from './model';
 
-// Beides braucht nicht jeder Besuch, darum nicht im Start der App
+// Das braucht nicht jeder Besuch, darum nicht im Start der App
 const WealthPanel = lazy(() => import('./WealthPanel').then((m) => ({ default: m.WealthPanel })));
 const GoalsPanel = lazy(() => import('./GoalsPanel').then((m) => ({ default: m.GoalsPanel })));
+const EventsPanel = lazy(() => import('./EventsPanel').then((m) => ({ default: m.EventsPanel })));
 const BalancesDialog = lazy(() => import('../budget/BalancesDialog').then((m) => ({ default: m.BalancesDialog })));
 
 export function HomePage() {
@@ -185,6 +186,8 @@ export function HomePage() {
       <Suspense fallback={null}><WealthPanel /></Suspense>
 
       <Suspense fallback={null}><GoalsPanel /></Suspense>
+
+      <Suspense fallback={null}><EventsPanel /></Suspense>
 
       <div className="grid grid-3">
         <Fold id="h-flow" className="span-2" title={`${month[0].toUpperCase()}${month.slice(1)} im Haushaltsbuch`}

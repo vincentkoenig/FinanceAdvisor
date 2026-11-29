@@ -291,7 +291,8 @@ class TestJobs:
         status = jobs.job_status()
         assert status['state'] == 'done'
         assert status['result'] == {'bank': {'bank': 'nicht eingerichtet'}, 'prices': {'assets': 1, 'errors': []},
-                                    'dividends': {'dividends': 'geprüft'}, 'insights': {'insights': 2}}
+                                    'dividends': {'dividends': 'geprüft'},
+                                    'calendar': {'assets': 0, 'central_banks': {}}, 'insights': {'insights': 2}}
 
     def test_failed_step_does_not_stop_later_steps(self, app, fresh_job_state, monkeypatch):
         def broken():

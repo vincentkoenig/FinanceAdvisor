@@ -133,6 +133,7 @@ class FakeYahoo:
         self.quotes = {}
         self.splits = {}
         self.fundamentals = {}
+        self.calendars = {}
         self.calls = []
 
     def add_stock(self, symbol, currency='EUR', asset_type='stock', exchange='GER'):
@@ -162,6 +163,9 @@ class FakeYahoo:
     def fetch_fundamentals(self, symbol):
         return self.fundamentals.get(symbol)
 
+    def fetch_calendar(self, symbol):
+        return {'earnings': None, 'ex_dividend': None, 'eps_estimate': None, **self.calendars.get(symbol, {})}
+
 
 @pytest.fixture(autouse=True)
 def fake_yahoo(monkeypatch):
@@ -170,7 +174,7 @@ def fake_yahoo(monkeypatch):
 
     fake = FakeYahoo()
     for name in ('fetch_metadata', 'fetch_last_price', 'fetch_daily_closes', 'fetch_dividends', 'search_quotes', 'fetch_splits',
-                 'fetch_fundamentals'):
+                 'fetch_fundamentals', 'fetch_calendar'):
         monkeypatch.setattr(yahoo, name, getattr(fake, name))
     prices.clear_cache()
     yield fake
@@ -192,9 +196,15 @@ def no_fallback_network(monkeypatch):
     ohne Schlüssel wartet Alpha Vantage auch nicht auf seine Sekunden-Pause.
     Tests, die eine Quelle prüfen, ersetzen fallback.requests selbst.
     """
+    from datetime import datetime
+
+    from fintrack.events import service as events, sources as event_sources
     from fintrack.market import fallback
 
     monkeypatch.setattr(fallback, 'requests', _NoNetwork)
+    # Notenbank-Seiten nie abrufen; die Termin-Abfrage stößt keinen Abruf im Hintergrund an
+    monkeypatch.setattr(event_sources, 'requests', _NoNetwork)
+    monkeypatch.setitem(events._state, 'last_attempt', datetime.now())
     monkeypatch.delenv('ALPHAVANTAGE_API_KEY', raising=False)
     monkeypatch.delenv('COINGECKO_API_KEY', raising=False)
     # Ohne Schlüssel sucht insights/news.py nie bei Tavily; Tests, die News prüfen, ersetzen _search

@@ -394,6 +394,38 @@ class AccountBalance(db.Model):
     __table_args__ = (db.UniqueConstraint('user_id', 'date'),)
 
 
+# ─── TERMINE ──────────────────────────────────────────────────────────────────
+
+class AssetEvent(db.Model):
+    """
+    AssetEvent Tabelle - der nächste bekannte Termin eines Werts laut yfinance (events/service.py),
+    höchstens einer je Art: kind 'earnings' (Quartalszahlen) oder 'ex_dividend' (Ex-Dividenden-Tag).
+    eps_estimate: erwarteter Gewinn je Aktie in der Handelswährung (nur bei earnings, oft leer).
+    Abgeleitete Daten, jede Nacht neu geholt; gehören nicht in den Export.
+    """
+    __table_args__ = (db.UniqueConstraint('asset_id', 'kind'),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    asset_id = db.Column(db.Integer, db.ForeignKey('asset.id', ondelete='CASCADE'), nullable=False)
+    kind = db.Column(db.String(20), nullable=False)
+    date = db.Column(db.Date, nullable=False)
+    eps_estimate = db.Column(db.Float)
+    updated_at = db.Column(db.DateTime, default=db.func.now())
+
+
+class MarketEvent(db.Model):
+    """
+    MarketEvent Tabelle - Zinsentscheide der Notenbanken (events/sources.py), für alle Nutzer gleich:
+    kind 'fed' oder 'ecb', date der Tag der Entscheidung. Abgeleitete Daten, nicht im Export.
+    """
+    __table_args__ = (db.UniqueConstraint('kind', 'date'),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    kind = db.Column(db.String(10), nullable=False)
+    date = db.Column(db.Date, nullable=False)
+    updated_at = db.Column(db.DateTime, default=db.func.now())
+
+
 # ─── ANALYST ──────────────────────────────────────────────────────────────────
 
 class AnalystSignal(db.Model):
@@ -430,7 +462,7 @@ class PushSubscription(db.Model):
     endpoint, p256dh und auth liefert der Browser beim Anmelden (Web Push): An endpoint
     schickt der Server die verschlüsselte Nachricht, p256dh und auth sind die Schlüssel
     dafür. Pro Gerät lässt sich jede Art von Meldung einzeln ein- und ausschalten
-    (deadlines, savings_plan, daily_update, price_moves, watchlist, analyst).
+    (deadlines, savings_plan, daily_update, price_moves, watchlist, analyst, earnings).
     Gerätedaten gehören nicht in den Export: Auf einem neuen Server meldet sich das
     Gerät einfach neu an.
     """
@@ -445,6 +477,7 @@ class PushSubscription(db.Model):
     price_moves = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
     watchlist = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
     analyst = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
+    earnings = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
     created_at = db.Column(db.DateTime, default=db.func.now())
 
 

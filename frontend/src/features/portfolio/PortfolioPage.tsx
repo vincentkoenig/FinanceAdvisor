@@ -10,6 +10,7 @@ import {
   useDividends, useExecutePlan, usePerformance, usePortfolioHistory, usePositions, useSavingsPlans, useTrades,
 } from '../../api/overview';
 import { type RealizedGains, type Sale, type WatchItem, useRealizedGains, useTaxJoint, useWatchlist } from '../../api/portfolio';
+import { earningsByAsset, useCalendar } from '../../api/events';
 import { CountUp } from '../../components/CountUp';
 import { Icon } from '../../components/Icon';
 import { Loaded } from '../../components/Loaded';
@@ -366,8 +367,15 @@ const COLUMNS: { key: SortKey; label: string; right?: boolean }[] = [
   { key: 'gain', label: 'Gewinn / Verlust', right: true },
 ];
 
+// Quartalszahlen der nächsten 30 Tage je Wert, für den Hinweis "Zahlen 28. Jan." in den Zeilen
+function useEarnings() {
+  const calendar = useCalendar();
+  return calendar.data ? earningsByAsset(calendar.data.events, new Date()) : new Map<number, string>();
+}
+
 function Positions({ rows, onOpen }: { rows: PositionRow[]; onOpen: (row: PositionRow) => void }) {
   const { eur, qty } = useMoney();
+  const earnings = useEarnings();
   const [sort, setSort] = useState<Sort>({ key: 'value', dir: -1 });
   if (rows.length === 0) {
     return <p className="empty-line">Noch keine Positionen. Mit „Asset hinzufügen“ legst du die erste an.</p>;
@@ -405,7 +413,7 @@ function Positions({ rows, onOpen }: { rows: PositionRow[]; onOpen: (row: Positi
                     <span className="token" aria-hidden="true">{token(p.symbol, p.name)}</span>
                     <div className="min0">
                       <button className="name trunc plain-btn" onClick={(e) => { e.stopPropagation(); onOpen(p); }}>{p.name}</button>
-                      <span className="sub-line">{p.symbol}</span>
+                      <span className="sub-line">{p.symbol}{earnings.has(p.asset_id) && ` · Zahlen ${dayShort(earnings.get(p.asset_id)!)}`}</span>
                     </div>
                   </div>
                 </td>
@@ -443,7 +451,7 @@ function Positions({ rows, onOpen }: { rows: PositionRow[]; onOpen: (row: Positi
               <span className="token" aria-hidden="true">{token(p.symbol, p.name)}</span>
               <span className="grow">
                 <span className="trunc">{p.name}</span>
-                <span className="sub-line">{qty(p.quantity)} Stück · <span className={tone(p.gain)}>{p.gainPct === null ? '–' : pct(p.gainPct)}</span> seit Kauf</span>
+                <span className="sub-line">{qty(p.quantity)} Stück · <span className={tone(p.gain)}>{p.gainPct === null ? '–' : pct(p.gainPct)}</span> seit Kauf{earnings.has(p.asset_id) && ` · Zahlen ${dayShort(earnings.get(p.asset_id)!)}`}</span>
               </span>
               <span className="end">
                 <span className="strong block">{eur(p.value)}</span>
@@ -655,6 +663,7 @@ function GainsBody({ data }: { data: RealizedGains }) {
 
 function Watchlist({ query, onAdd, onOpen }: { query: ReturnType<typeof useWatchlist>; onAdd: () => void; onOpen: (item: WatchItem) => void }) {
   const { eur } = useMoney();
+  const earnings = useEarnings();
   return (
     <>
       <div className="panel-head">
@@ -671,7 +680,7 @@ function Watchlist({ query, onAdd, onOpen }: { query: ReturnType<typeof useWatch
                 return (
                   <button className="row row-btn" key={w.asset_id} onClick={() => onOpen(w)}>
                     <span className="token" aria-hidden="true">{token(w.symbol, w.name)}</span>
-                    <span className="grow"><span className="trunc">{w.name}</span><span className="sub-line">{w.symbol} · beobachtet seit {w.added_at}{w.target_price !== null && (w.target_hit ? ' · Ziel erreicht' : ` · Ziel ${eur(w.target_price)}`)}</span></span>
+                    <span className="grow"><span className="trunc">{w.name}</span><span className="sub-line">{w.symbol} · beobachtet seit {w.added_at}{w.target_price !== null && (w.target_hit ? ' · Ziel erreicht' : ` · Ziel ${eur(w.target_price)}`)}{earnings.has(w.asset_id) && ` · Zahlen ${dayShort(earnings.get(w.asset_id)!)}`}</span></span>
                     <span className="end">
                       <span className="strong block">{w.current_price ? eur(w.current_price) : '–'}</span>
                       {change !== null && <span className={`sub-line ${tone(change)}`}>{pct(change)} seit {eur(w.price_added!)}</span>}

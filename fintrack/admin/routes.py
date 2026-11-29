@@ -77,6 +77,13 @@ def manual_run_analyst():
     return _start('analyst')
 
 
+@bp.route('/refresh-calendar', methods=['POST'])
+@require_admin_key
+def manual_refresh_calendar():
+    """Termine (Quartalszahlen, Ex-Dividende, Zinsentscheide) im Hintergrund holen, sonst im täglichen Lauf."""
+    return _start('calendar')
+
+
 @bp.route('/run-daily-jobs', methods=['POST'])
 @require_admin_key
 def run_daily_jobs():

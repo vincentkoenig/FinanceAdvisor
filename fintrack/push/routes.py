@@ -37,6 +37,7 @@ class SubscriptionInput(RequestModel):
     price_moves: bool = True
     watchlist: bool = True
     analyst: bool = True
+    earnings: bool = True
 
 
 class DeviceInput(RequestModel):
@@ -47,6 +48,7 @@ class DeviceInput(RequestModel):
     price_moves: Optional[bool] = None
     watchlist: Optional[bool] = None
     analyst: Optional[bool] = None
+    earnings: Optional[bool] = None
 
 
 def _serialize(subscription):
