@@ -144,6 +144,31 @@ def fetch_daily_ohlc(symbol, start):
     return candles, currency
 
 
+def fetch_ohlc(symbol, interval, start):
+    """
+    Kerzen in beliebiger yfinance-Zeiteinheit ('1h', '1d', '1wk', '1mo') ab start als
+    (Liste von (Zeitpunkt, Eröffnung, Hoch, Tief, Schluss, Volumen), Währung). Zeitpunkt ist
+    bei Stundenkerzen ein datetime mit Zeitzone, sonst ein date. Kurse in der Hauptwährung.
+    Für den Trading-Bereich (trading/chart.py).
+    """
+    ticker = yf.Ticker(yahoo_symbol(symbol))
+    history = ticker.history(start=start.isoformat(), interval=interval, auto_adjust=False)
+    if history is None or history.empty:
+        return [], None
+    currency, factor = normalize_currency(ticker.fast_info.get('currency'))
+    candles = []
+    for timestamp, row in history.iterrows():
+        values = [row['Open'], row['High'], row['Low'], row['Close']]
+        if any(value != value for value in values):  # NaN
+            continue
+        o, h, l, c = (round(float(value) * factor, 6) for value in values)
+        volume = row.get('Volume', 0)
+        volume = 0 if volume != volume else int(volume)
+        when = timestamp.to_pydatetime() if interval == '1h' else timestamp.date()
+        candles.append((when, o, max(h, o, c), min(l, o, c), c, volume))
+    return candles, currency
+
+
 def fetch_fx_closes(currency, start, end=None):
     """
     Tageskurse "1 Einheit currency in Euro" (z.B. USD -> 0.897) von start

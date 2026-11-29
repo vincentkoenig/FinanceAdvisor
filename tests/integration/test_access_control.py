@@ -69,6 +69,9 @@ PROTECTED_ROUTES = [r for r in all_routes()
 # Lesende /me-Routen ohne Platzhalter - die "Liste meiner Daten"-Routen
 ME_READ_ROUTES = [r for r in PROTECTED_ROUTES
                   if r[1].startswith('/api/v1/me') and r[2] == 'GET' and '<' not in r[1]]
+# Pflicht-Parameter einzelner Routen (Kursdaten und Zeichnungen gibt es nur zu einem Symbol)
+QUERY = {'/api/v1/me/trading/chart': '?symbol=TEST', '/api/v1/me/trading/drawings': '?symbol=TEST',
+         '/api/v1/me/trading/search': '?query=test'}
 
 
 class TestAnonymousAccess:
@@ -145,9 +148,10 @@ class TestForeignUserData:
         """Keine lesende /me-Route liefert Daten von B aus"""
         client, _, _, _ = two_users
 
-        response = client.get(rule)
+        response = client.get(rule + QUERY.get(rule, ''))
 
-        assert response.status_code == 200
+        # Kurse kommen nicht aus Nutzerdaten; ohne Testkurse antwortet der Chart mit 404
+        assert response.status_code == (404 if rule == '/api/v1/me/trading/chart' else 200)
         for marker in FOREIGN_MARKERS:
             assert marker not in response.data, f'{rule} liefert fremde Daten: {marker!r}'
 

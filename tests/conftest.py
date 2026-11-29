@@ -135,6 +135,7 @@ class FakeYahoo:
         self.fundamentals = {}
         self.calendars = {}
         self.ohlc = {}
+        self.trading = {}
         self.calls = []
 
     def add_stock(self, symbol, currency='EUR', asset_type='stock', exchange='GER'):
@@ -169,6 +170,11 @@ class FakeYahoo:
         rows, currency = self.ohlc.get(symbol, ([], None))
         return [row for row in rows if row[0] >= start], currency
 
+    def fetch_ohlc(self, symbol, interval, start):
+        self.calls.append(('trading', symbol, interval, start))
+        rows, currency = self.trading.get((symbol, interval), ([], None))
+        return [row for row in rows if (row[0].date() if hasattr(row[0], 'hour') else row[0]) >= start], currency
+
     def fetch_calendar(self, symbol):
         return {'earnings': None, 'ex_dividend': None, 'eps_estimate': None, **self.calendars.get(symbol, {})}
 
@@ -180,14 +186,17 @@ def fake_yahoo(monkeypatch):
 
     fake = FakeYahoo()
     for name in ('fetch_metadata', 'fetch_last_price', 'fetch_daily_closes', 'fetch_dividends', 'search_quotes', 'fetch_splits',
-                 'fetch_fundamentals', 'fetch_calendar', 'fetch_daily_ohlc'):
+                 'fetch_fundamentals', 'fetch_calendar', 'fetch_daily_ohlc', 'fetch_ohlc'):
         monkeypatch.setattr(yahoo, name, getattr(fake, name))
     from fintrack.portfolio import chart
-    prices.clear_cache()
-    chart.clear_cache()
+    from fintrack.trading import alerts as line_alerts, chart as trading_chart
+    for cache in (prices, chart, trading_chart):
+        cache.clear_cache()
+    line_alerts.invalidate()
     yield fake
-    prices.clear_cache()
-    chart.clear_cache()
+    for cache in (prices, chart, trading_chart):
+        cache.clear_cache()
+    line_alerts.invalidate()
 
 
 class _NoNetwork:

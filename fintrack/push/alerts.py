@@ -7,6 +7,7 @@ von 9:00 bis 21:30 Uhr, also nie in der Ruhezeit 22-8 Uhr):
 - Starke Bewegung des ganzen Depots: mindestens DEPOT_MOVE, ebenso einmal pro Tag
   und Richtung; erst ab zwei Positionen, sonst wäre es dieselbe Meldung doppelt
 - Watchlist-Zielkurs erreicht: einmalig, danach gilt das Ziel als erreicht
+- Kursalarm an einer Linie im Trading-Bereich (trading/alerts.py): einmalig
 
 Neon-Datenbank schonen: Neon rechnet Rechenzeit ab und schläft nach ein paar Minuten
 ohne Anfrage ein. Eine Prüfung alle 30 Minuten darf sie deshalb nicht jedes Mal
@@ -284,6 +285,9 @@ def check_price_alerts(now=None, today=None):
         for user_id, checks in snapshot.users.items():
             for key, value in _check_user(snapshot, user_id, checks, live, today).items():
                 summary[key] += value
+        # Kursalarme an Linien im Trading-Bereich (eigener Zwischenspeicher)
+        from fintrack.trading.alerts import check_line_alerts
+        summary['lines'] = check_line_alerts()
         return summary
     finally:
         _lock.release()
