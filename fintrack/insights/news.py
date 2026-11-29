@@ -4,10 +4,14 @@ insights/news.py - News zu den eigenen Depotpositionen für das Tages-Update.
 Ablauf (abends mit dem Tages-Update, insights/service.py):
 1. Für jede Position (höchstens MAX_POSITIONS, die wertvollsten zuerst) sucht Tavily
    nach News der letzten 24 Stunden. Tavily bekommt nur Name des Werts, keine Beträge.
-2. gpt-4o-mini liest die Treffer und behält nur Kursrelevantes (Zahlen, Prognose,
+2. Vorfilter ohne KI (insights/ranking.py): gleiche Meldungen aus mehreren Quellen werden
+   zusammengefasst, Ereignisse zählen mehr als Kauflisten und Kursziele, der Wert muss
+   vorkommen; bei starker Kursbewegung des Werts reicht weniger. Bleibt bei keinem Wert etwas
+   übrig, entfällt der Aufruf des Modells ganz.
+3. gpt-4o-mini liest die übrigen Meldungen und behält nur Kursrelevantes (Zahlen, Prognose,
    Übernahme, Klage, Chefwechsel ...), als einen Satz auf Deutsch pro Wert, mit den
    Nummern der Artikel als Quellen. Ruhige Tage ergeben eine leere Liste.
-3. Quellen nimmt FinTrack nur aus den gefundenen Artikeln, nie Links, die sich die KI
+4. Quellen nimmt FinTrack nur aus den gefundenen Artikeln, nie Links, die sich die KI
    ausdenkt. Tavily liefert News-Links oft als Google-Weiterleitung; die führt zum
    Artikel, verrät aber die Domain nicht. Angezeigt wird deshalb die Schlagzeile.
 
@@ -23,13 +27,17 @@ from pydantic import BaseModel
 
 from fintrack.contracts.terms import today_berlin
 from fintrack.extensions import db
+from fintrack.insights import ranking
 from fintrack.market.service import price_in_eur_on
-from fintrack.models import Asset, UserAsset
+from fintrack.models import Asset, PriceHistory, UserAsset
 
 logger = logging.getLogger(__name__)
 
 MAX_POSITIONS = 20
 RESULTS_PER_POSITION = 3
+# So viele Treffer holt Tavily je Wert; der Vorfilter wählt daraus höchstens RESULTS_PER_POSITION Meldungen
+SEARCH_RESULTS = 8
+SOURCES_PER_ITEM = 3
 CONTENT_CHARS = 500
 # Treffer dieser Domains sind keine Artikel (z.B. Firmenprofile von Tavily selbst)
 SKIP_DOMAINS = ('tavily.com',)
@@ -86,36 +94,50 @@ def _search(query, time_range='day'):
     """
     from langchain_tavily import TavilySearch
 
-    search = TavilySearch(max_results=RESULTS_PER_POSITION + 2, topic='news', time_range=time_range,
+    search = TavilySearch(max_results=SEARCH_RESULTS, topic='news', time_range=time_range,
                           api_key=os.getenv('TAVILY_API_KEY'))
     return search.invoke({'query': query}).get('results') or []
 
 
 def _articles(results):
-    """Nur echte, datierte Artikel; Inhalt gekürzt."""
+    """Nur echte, datierte Artikel (jede Adresse einmal); Inhalt gekürzt."""
     articles = []
     for result in results:
         url, title = result.get('url') or '', (result.get('title') or '').strip()
         if not url.startswith('https://') or not title or not result.get('published_date'):
             continue
-        if any(domain in url for domain in SKIP_DOMAINS):
+        if any(domain in url for domain in SKIP_DOMAINS) or any(a['url'] == url for a in articles):
             continue
         articles.append({'url': url, 'title': title[:200],
                          'content': ' '.join((result.get('content') or '').split())[:CONTENT_CHARS]})
-        if len(articles) == RESULTS_PER_POSITION:
-            break
     return articles
 
 
+def day_move_pct(asset):
+    """Veränderung des letzten gespeicherten Schlusskurses gegen den davor in Prozent, oder None."""
+    rows = PriceHistory.query.filter(PriceHistory.asset_id == asset.id, PriceHistory.price.isnot(None)) \
+        .order_by(PriceHistory.date.desc()).limit(2).all()
+    if len(rows) < 2 or not rows[1].price:
+        return None
+    return (rows[0].price / rows[1].price - 1) * 100
+
+
+def top_stories(asset, results, limit=RESULTS_PER_POSITION, move_pct=None):
+    """Die wichtigsten Meldungen aus den Tavily-Treffern eines Werts (insights/ranking.py)."""
+    return ranking.rank(asset, _articles(results), limit, move_pct)
+
+
 def _ask(openai_client, found):
-    """found: Liste von (Asset, Artikel). Artikel bekommen fortlaufende Nummern."""
+    """found: Liste von (Asset, Meldungen). Meldungen bekommen fortlaufende Nummern."""
     lines, numbered = [], {}
-    for asset, articles in found:
+    for asset, stories in found:
         lines.append(f'\nWertpapier {asset.id}: {asset.name} ({asset.symbol})')
-        for article in articles:
+        for story in stories:
             number = len(numbered) + 1
-            numbered[number] = (asset.id, article)
-            lines.append(f'[{number}] {article["title"]} - {article["content"]}')
+            numbered[number] = (asset.id, story)
+            article, count = story['article'], len(story['articles'])
+            reach = f' (von {count} Quellen gemeldet)' if count > 1 else ''
+            lines.append(f'[{number}] {article["title"]}{reach} - {article["content"]}')
     response = openai_client.beta.chat.completions.parse(
         model='gpt-4o-mini',
         messages=[{'role': 'system', 'content': INSTRUCTIONS},
@@ -135,15 +157,18 @@ def collect_depot_news(user_id, openai_client, today=None):
     if not os.getenv('TAVILY_API_KEY'):
         return []
     today = today or today_berlin()
-    found = []
+    found, searched = [], 0
     for asset in _positions(user_id, today):
         try:
-            articles = _articles(_search(_query(asset)))
+            results = _search(_query(asset))
         except Exception as error:
             logger.warning('News-Suche für %s fehlgeschlagen: %s', asset.symbol, error)
             continue
-        if articles:
-            found.append((asset, articles))
+        searched += 1
+        stories = top_stories(asset, results, move_pct=day_move_pct(asset))
+        if stories:
+            found.append((asset, stories))
+    logger.info('News-Vorfilter: %s von %s Werten mit wichtigen Meldungen', len(found), searched)
     if not found:
         return []
 
@@ -153,11 +178,13 @@ def collect_depot_news(user_id, openai_client, today=None):
     for item in items:
         asset = assets.get(item.asset_id)
         summary = ' '.join(item.summary.split())[:300]
-        # Nur Quellen, die zu diesem Wert gefunden wurden
-        sources = [numbered[n][1] for n in dict.fromkeys(item.sources)
+        # Nur Quellen, die zu diesem Wert gefunden wurden; je Meldung alle Artikel, die sie berichten
+        stories = [numbered[n][1] for n in dict.fromkeys(item.sources)
                    if n in numbered and numbered[n][0] == item.asset_id]
-        if not asset or not summary or not sources or any(n['asset_id'] == asset.id for n in news):
+        if not asset or not summary or not stories or any(n['asset_id'] == asset.id for n in news):
             continue
+        articles = list({a['url']: a for story in stories for a in [story['article'], *story['articles']]}.values())
         news.append({'asset_id': asset.id, 'name': asset.name, 'symbol': asset.symbol, 'summary': summary,
-                     'sources': [{'title': s['title'], 'url': s['url']} for s in sources]})
+                     'sources': [{'title': a['title'], 'url': a['url']} for a in articles[:SOURCES_PER_ITEM]],
+                     'coverage': len(articles)})
     return news

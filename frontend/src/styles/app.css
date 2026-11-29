@@ -118,6 +118,7 @@ h2 { font-size: var(--fs-section); line-height: 24px; font-weight: 600; }
 .news ul { list-style: none; margin: 0; padding: 0; }
 .news > ul { display: flex; flex-direction: column; gap: 12px; }
 .news p { margin-top: 2px; line-height: 20px; }
+.pill-news { margin-left: 8px; vertical-align: 1px; }
 .news-sources { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; font-size: var(--fs-small); }
 .news-sources a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .news-sources a:hover { color: var(--text); }

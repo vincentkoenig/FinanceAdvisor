@@ -133,7 +133,8 @@ def _week_news(asset):
     if not os.getenv('TAVILY_API_KEY'):
         return []
     try:
-        return news._articles(news._search(news._query(asset), time_range='week'))[:NEWS_PER_ASSET]
+        stories = news.top_stories(asset, news._search(news._query(asset), time_range='week'), limit=NEWS_PER_ASSET)
+        return [story['article'] for story in stories]
     except Exception as error:
         logger.warning('Wochen-News für %s nicht verfügbar: %s', asset.symbol, error)
         return []

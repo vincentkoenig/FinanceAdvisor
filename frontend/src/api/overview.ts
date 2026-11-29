@@ -84,7 +84,8 @@ export type Dividend = {
 };
 
 /** Kursrelevante News zu einer Depotposition, ausgewählt beim abendlichen Tages-Update */
-export type DepotNews = { asset_id: number; name: string; symbol: string; summary: string; sources: { title: string; url: string }[] };
+/** coverage: wie viele Artikel die Meldung berichten (fehlt bei älteren Tages-Updates) */
+export type DepotNews = { asset_id: number; name: string; symbol: string; summary: string; sources: { title: string; url: string }[]; coverage?: number };
 export type Insight = { content: string | null; created_at?: string; news?: DepotNews[] };
 
 export const keys = {

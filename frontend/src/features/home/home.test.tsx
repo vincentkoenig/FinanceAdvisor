@@ -187,12 +187,12 @@ describe('Übersicht', () => {
     data.insight = {
       ...data.insight,
       news: [{ asset_id: 1, name: 'SAP SE', symbol: 'SAP.DE', summary: 'SAP hat die Jahresprognose angehoben.',
-        sources: [{ title: 'SAP hebt Prognose an', url: 'https://www.google.com/url?q=abc' }] }],
+        sources: [{ title: 'SAP hebt Prognose an', url: 'https://www.google.com/url?q=abc' }], coverage: 3 }],
     } as typeof data.insight;
     renderApp('/');
     const insight = await section('Tages-Update');
     const news = await within(insight).findByRole('region', { name: 'News zu deinem Depot' });
-    expect(news).toHaveTextContent('SAP SESAP hat die Jahresprognose angehoben.');
+    expect(news).toHaveTextContent('SAP SE3 QuellenSAP hat die Jahresprognose angehoben.');
     const link = within(news).getByRole('link', { name: 'SAP hebt Prognose an' });
     expect(link).toHaveAttribute('href', 'https://www.google.com/url?q=abc');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');

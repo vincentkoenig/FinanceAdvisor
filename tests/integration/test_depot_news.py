@@ -89,9 +89,11 @@ class TestCollect:
         assert result == [{'asset_id': sap.id, 'name': 'SAP SE', 'symbol': 'SAP.DE',
                            'summary': 'SAP hat die Jahresprognose angehoben.',
                            'sources': [{'title': 'SAP hebt Jahresprognose an',
-                                        'url': searches.results['SAP SE Aktie News'][0]['url']}]}]
+                                        'url': searches.results['SAP SE Aktie News'][0]['url']}],
+                           'coverage': 1}]
         prompt = client.beta.chat.completions.parse.call_args.kwargs['messages'][1]['content']
-        assert '[1] SAP hebt Jahresprognose an' in prompt and '[2] SAP-Aktie im Plus' in prompt
+        # Die reine Kursbewegung fällt schon im Vorfilter weg (insights/ranking.py)
+        assert '[1] SAP hebt Jahresprognose an' in prompt and 'im Plus' not in prompt
         assert 'Profil' not in prompt and 'Ohne Datum' not in prompt
         assert '10' not in prompt  # keine Stückzahlen oder Beträge an die KI
 
