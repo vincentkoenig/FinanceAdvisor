@@ -24,6 +24,7 @@ from fintrack.models import (Asset, AssetTransaction, Dividend,
                              SavingsPlan, UserAsset, Watchlist)
 from fintrack.portfolio.schemas import (AssetCreate, AssetSearchQuery, BuyTrade, PositionCreate, RealizedGainsQuery,
                                         SavingsPlanCreate, SellTrade, WatchlistAdd, WatchlistTarget)
+from fintrack.portfolio.chart import RANGES as CHART_RANGES, chart_data
 from fintrack.portfolio.history import portfolio_value_series
 from fintrack.portfolio.lots import buy_price, open_lots, realized_overview, user_books
 from fintrack.portfolio.performance import BENCHMARK_NAME, BENCHMARK_SYMBOL, performance_series
@@ -42,6 +43,33 @@ def get_asset_or_404(asset_id):
 
 
 # ─── ASSETS (für alle Nutzer gleich) ──────────────────────────────────────────
+
+@bp.route('/me/assets/<int:asset_id>/chart', methods=['GET'])
+@limiter.limit('60 per minute', key_func=current_user_key)
+def asset_chart(asset_id):
+    """
+    Kurs-Chart eines Werts aus Depot, Watchlist oder früheren Käufen: Tageskerzen in Euro mit
+    50-/200-Tage-Linie und RSI, eigene Käufe und Verkäufe, Einschätzungen des Analysten,
+    nächster Zahlentermin. ?range=3m|1y|5y (Standard 1y).
+    """
+    from flask import request
+    from fintrack.contracts.terms import today_berlin
+
+    asset = get_asset_or_404(asset_id)
+    related = (UserAsset.query.filter_by(user_id=current_user.id, asset_id=asset.id).first()
+               or Watchlist.query.filter_by(user_id=current_user.id, asset_id=asset.id).first()
+               or AssetTransaction.query.filter_by(user_id=current_user.id, asset_id=asset.id).first())
+    if not related:
+        raise ApiError(404, 'Asset nicht gefunden')
+    range_key = request.args.get('range', '1y')
+    if range_key not in CHART_RANGES:
+        raise ApiError(400, 'Unbekannter Zeitraum, erlaubt sind 3m, 1y und 5y')
+    try:
+        data = chart_data(current_user.id, asset, range_key, today_berlin())
+    except Exception as error:
+        raise ApiError(502, 'Kursdaten sind gerade nicht abrufbar. Bitte später noch einmal versuchen.') from error
+    return jsonify(data), 200
+
 
 @bp.route('/assets/<int:asset_id>', methods=['GET'])
 def get_asset(asset_id):

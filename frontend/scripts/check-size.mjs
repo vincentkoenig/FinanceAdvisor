@@ -7,6 +7,7 @@ const LIMITS = {
   start: 131, // Einstieg + Bibliotheken + CSS, alles was die erste Seite braucht (inkl. Anmeldung per Passkey)
   app: 20, // eigener Code im Einstieg, wird nach jedem Deploy neu geladen
   page: 15, // jede nachgeladene Seite
+  chartLib: 62, // lightweight-charts: kommt nur mit dem Kurs-Chart auf der Detailseite eines Werts
 };
 
 const kb = (bytes) => Math.round((bytes / 1024) * 10) / 10;
@@ -20,7 +21,7 @@ const lazy = readdirSync('dist/assets').filter((file) => file.endsWith('.js') &&
 const checks = [
   ['Start (Einstieg, Bibliotheken, CSS)', initial.reduce((sum, file) => sum + gz(file), 0), LIMITS.start],
   [`Eigener Code (${entry})`, gz(entry), LIMITS.app],
-  ...lazy.map((file) => [`Nachgeladen: ${file}`, gz(file), LIMITS.page]),
+  ...lazy.map((file) => [`Nachgeladen: ${file}`, gz(file), /^chart-lib-/.test(file) ? LIMITS.chartLib : LIMITS.page]),
 ];
 
 let failed = false;

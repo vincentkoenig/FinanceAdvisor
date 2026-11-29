@@ -1,6 +1,7 @@
 // Dialoge des Portfolios: Asset hinzufügen oder beobachten, Kauf und Verkauf einer Position,
 // Kauf aus der Watchlist, Sparplan anlegen und löschen.
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import {
   type SearchResult, type WatchItem, ensureAsset, useAsset, useAssetSearch, useBuy, useCreatePlan, useDeletePlan, useLots, useSell, useSetTarget, useUnwatch, useWatch, useWatchlist,
 } from '../../api/portfolio';
@@ -159,7 +160,10 @@ export function PositionDialog({ row, onClose }: { row: PositionRow; onClose: ()
   return (
     <Dialog title={row.name} onClose={onClose} busy={busy} lead={lead}>
       <form className="dialog-form" onSubmit={submit} noValidate>
-        <p className="muted dialog-sub">{[row.symbol, row.asset_type && TYPE_NAMES[row.asset_type]].filter(Boolean).join(' · ')}</p>
+        <p className="muted dialog-sub">
+          {[row.symbol, row.asset_type && TYPE_NAMES[row.asset_type]].filter(Boolean).join(' · ')}
+          {' · '}<Link to={`/portfolio/asset/${row.asset_id}`} className="link">Kurs-Chart</Link>
+        </p>
         <div className="strip well">
           <div>
             <div className="kpi-label">Wert</div>
@@ -275,6 +279,7 @@ export function WatchDialog({ item, onClose }: { item: WatchItem; onClose: () =>
   return (
     <Dialog title={item.name} onClose={onClose} busy={busy} lead={lead}>
       <div className="dialog-form">
+        <p className="muted dialog-sub">{item.symbol} · <Link to={`/portfolio/asset/${item.asset_id}`} className="link">Kurs-Chart</Link></p>
         <div className="strip well">
           <div>
             <div className="kpi-label">Kurs</div>

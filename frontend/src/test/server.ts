@@ -77,6 +77,20 @@ const initialData = () => ({
   },
   goals: { goals: [] as Goal[], total: 0, cash_balance: 2500 as number | null, over_by: 0 },
   calendar: { events: [] as CalendarEvent[], refreshing: false },
+  chart: {
+    asset: { id: 3, name: 'SAP SE', symbol: 'SAP.DE', asset_type: 'stock', currency: 'EUR' },
+    range: '1y',
+    candles: [
+      { date: '2026-10-26', open: 199, high: 203, low: 198, close: 200, sma50: 190, sma200: 180, rsi: 55 },
+      { date: '2026-10-27', open: 200, high: 206, low: 199, close: 205, sma50: 191, sma200: 180.5, rsi: 61 },
+      { date: '2026-10-28', open: 205, high: 212, low: 204, close: 210, sma50: 192, sma200: 181, rsi: 66 },
+      { date: '2026-10-29', open: 210, high: 216, low: 209, close: 215, sma50: 193, sma200: 181.5, rsi: 72.4 },
+    ],
+    trades: [] as { date: string; type: 'buy' | 'sell'; price: number }[],
+    signals: [{ date: '2026-10-25', stance: 'entry', label: 'Einstieg interessant', confidence: 'mittel',
+      reasoning: 'Rücksetzer im Aufwärtstrend.', price: 198 }],
+    next_earnings: '2026-11-05' as string | null,
+  },
   priceChanges: [
     { key: 'price:contract:5:13.99', kind: 'contract' as const, id: 5, name: 'Netflix', interval: 'monthly' as const,
       old_amount: 12.99, new_amount: 13.99, since: '2026-09-15', charges: 2, yearly_difference: 12 },
@@ -172,6 +186,9 @@ export const resetData = () => { data = initialData(); };
 
 // Letzte Anfragen mit Inhalt, damit Tests prüfen können, was gesendet wurde
 export const sent: { settings?: unknown; import?: unknown; buy?: unknown; sell?: unknown; plan?: unknown; asset?: unknown; booking?: unknown; chat?: unknown; contract?: unknown; cancel?: unknown; link?: unknown; bankImport?: unknown; mapping?: unknown; depotImport?: unknown; cryptoMapping?: unknown; payees?: unknown; category?: unknown; bookingChange?: unknown; categoryChange?: unknown; rule?: unknown; balance?: unknown; dismissed?: unknown; target?: unknown; bankConnect?: unknown; bankReview?: unknown; priceAccept?: unknown; priceDismiss?: unknown; goal?: unknown; goalEntry?: unknown } = {};
+
+// Angefragte Zeiträume des Kurs-Charts (Tests leeren die Liste selbst)
+export const chartRanges: string[] = [];
 
 // Suchtreffer: ein bekanntes Asset und eines, das erst angelegt werden muss
 export const searchResults = [
@@ -291,6 +308,12 @@ export const handlers = [
   http.get('/api/v1/me/positions/:id/lots', () => HttpResponse.json({ current_price: 100, lots: data.lots })),
   http.get('/api/v1/me/goals', () => HttpResponse.json(data.goals)),
   http.get('/api/v1/me/calendar', () => HttpResponse.json(data.calendar)),
+  http.get('/api/v1/me/assets/:id/chart', ({ params, request }) => {
+    const range = new URL(request.url).searchParams.get('range') ?? '1y';
+    chartRanges.push(range);
+    if (Number(params.id) !== 3) return HttpResponse.json({ error: 'Asset nicht gefunden' }, { status: 404 });
+    return HttpResponse.json({ ...data.chart, range, candles: range === '3m' ? data.chart.candles.slice(-3) : data.chart.candles });
+  }),
   http.post('/api/v1/me/goals', async ({ request }) => {
     sent.goal = await request.json();
     const body = sent.goal as { name: string; target_amount: number; target_date: string | null; monthly_amount: number | null; start_amount: number | null };

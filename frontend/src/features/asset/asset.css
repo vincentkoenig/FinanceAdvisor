@@ -1,0 +1,14 @@
+/* Detailseite eines Werts: Kerzenchart mit Steuerung, Legende und Einschätzungen */
+.back-link { display: flex; width: fit-content; margin: 0 0 4px -8px; }
+.chart-head { flex-wrap: wrap; gap: 10px; }
+.chart-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.candle-chart { width: 100%; height: 440px; }
+@media (max-width: 767px) { .candle-chart { height: 360px; } }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; color: var(--muted); font-size: var(--fs-small); }
+.chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend b { color: var(--text); font-weight: 600; }
+.key { display: inline-block; width: 16px; height: 0; border-top: 2px solid; }
+.key-sma50 { border-top-width: 1px; border-color: var(--accent); }
+.key-sma200 { border-color: var(--text); }
+.signal-row { align-items: flex-start; }
+.signal-text { margin-top: 4px; color: var(--muted); font-size: var(--fs-small); line-height: 1.45; }
