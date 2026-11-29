@@ -18,7 +18,7 @@ describe('Verträge', () => {
     const { router } = renderApp('/');
     const user = userEvent.setup();
     const bottom = await screen.findByRole('navigation', { name: 'Navigation unten' });
-    expect(within(bottom).getAllByRole('link').map((l) => l.textContent)).toEqual(['Übersicht', 'Portfolio', 'Budget', 'Verträge', 'Chat']);
+    expect(within(bottom).getAllByRole('link').map((l) => l.textContent)).toEqual(['Übersicht', 'Portfolio', 'Budget', 'Verträge', 'Trading']);
     expect(within(bottom).queryByRole('button', { name: 'Mehr' })).not.toBeInTheDocument();
     await user.click(within(bottom).getByRole('link', { name: 'Verträge' }));
     expect(await screen.findByRole('heading', { name: 'Verträge', level: 1 })).toBeInTheDocument();

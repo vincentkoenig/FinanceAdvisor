@@ -3,9 +3,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderApp } from './renderApp';
 import { session } from './server';
+
+// Canvas-Charts kann jsdom nicht zeichnen; axe prüft die Seite drumherum
+vi.mock('../features/trading/TradingChart', () => ({ TradingChart: ({ label }: { label: string }) => <div role="img" aria-label={label} /> }));
+vi.mock('../features/asset/CandleChart', () => ({ CandleChart: ({ label }: { label: string }) => <div role="img" aria-label={label} /> }));
 
 async function violations() {
   const result = await axe.run(document.body, { rules: { 'color-contrast': { enabled: false } } });
@@ -20,6 +24,8 @@ const PAGES = [
   ['/budget/import', 'Umsätze importieren'],
   ['/portfolio/import', 'Abrechnungen importieren'],
   ['/chat', 'Chat'],
+  ['/trading', 'Trading'],
+  ['/portfolio/asset/3', 'SAP SE'],
   ['/analyse', 'Analyse'],
   ['/settings', 'Einstellungen'],
 ] as const;

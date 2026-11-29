@@ -29,6 +29,8 @@ const PATHS = {
   ring: 'M21 12a9 9 0 1 1-9-9M16.5 12A4.5 4.5 0 1 1 12 7.5',
   spark: 'M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8zM19 15v6M16 18h6',
   refresh: 'M20 11a8 8 0 0 0-14.8-4M4 4v4h4M4 13a8 8 0 0 0 14.8 4M20 20v-4h-4',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5',
+  candles: 'M7 3v4M7 15v6M17 3v8M17 17v4M5 7h4v8H5zM15 11h4v6h-4z',
 } as const;
 
 export type IconName = keyof typeof PATHS;

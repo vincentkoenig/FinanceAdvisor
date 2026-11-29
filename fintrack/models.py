@@ -426,6 +426,28 @@ class MarketEvent(db.Model):
     updated_at = db.Column(db.DateTime, default=db.func.now())
 
 
+# ─── TRADING (ÜBEN) ───────────────────────────────────────────────────────────
+
+class TradingDrawing(db.Model):
+    """
+    TradingDrawing Tabelle - eine Zeichnung im Chart-Arbeitsplatz (trading/routes.py), pro Nutzer
+    und Symbol. kind: 'hline' (waagerechte Linie), 'trend' (Trendlinie), 'fib' (Fibonacci) oder
+    'zone' (Preiszone). points: JSON-Liste von {"time", "price"} in der Handelswährung (1 Punkt bei
+    hline, sonst 2). Nur bei hline: alert schaltet einen Kursalarm ein; alert_direction 'above'
+    oder 'below' (ergibt sich beim Einschalten aus dem aktuellen Kurs), alert_triggered_at: wann
+    er ausgelöst hat. Übungsdaten, gehören nicht in den Export.
+    """
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), nullable=False, index=True)
+    symbol = db.Column(db.String(40), nullable=False)
+    kind = db.Column(db.String(10), nullable=False)
+    points = db.Column(db.Text, nullable=False)
+    alert = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    alert_direction = db.Column(db.String(5))
+    alert_triggered_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, default=db.func.now())
+
+
 # ─── ANALYST ──────────────────────────────────────────────────────────────────
 
 class AnalystSignal(db.Model):
@@ -462,7 +484,7 @@ class PushSubscription(db.Model):
     endpoint, p256dh und auth liefert der Browser beim Anmelden (Web Push): An endpoint
     schickt der Server die verschlüsselte Nachricht, p256dh und auth sind die Schlüssel
     dafür. Pro Gerät lässt sich jede Art von Meldung einzeln ein- und ausschalten
-    (deadlines, savings_plan, daily_update, price_moves, watchlist, analyst, earnings).
+    (deadlines, savings_plan, daily_update, price_moves, watchlist, analyst, earnings, trading).
     Gerätedaten gehören nicht in den Export: Auf einem neuen Server meldet sich das
     Gerät einfach neu an.
     """
@@ -478,6 +500,7 @@ class PushSubscription(db.Model):
     watchlist = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
     analyst = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
     earnings = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
+    trading = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
     created_at = db.Column(db.DateTime, default=db.func.now())
 
 

@@ -13,7 +13,7 @@ type DeviceState =
   | { kind: 'off' }
   | { kind: 'on'; endpoint: string; settings: DeviceSettings };
 
-const DEFAULTS: DeviceSettings = { deadlines: true, savings_plan: true, daily_update: true, price_moves: true, watchlist: true, analyst: true, earnings: true };
+const DEFAULTS: DeviceSettings = { deadlines: true, savings_plan: true, daily_update: true, price_moves: true, watchlist: true, analyst: true, earnings: true, trading: true };
 
 const TOPICS: [keyof DeviceSettings, string, string][] = [
   ['deadlines', 'Kündigungsfristen', '14 und 3 Tage vor dem letzten Kündigungstag eines Vertrags.'],
@@ -22,6 +22,7 @@ const TOPICS: [keyof DeviceSettings, string, string][] = [
   ['price_moves', 'Starke Kursbewegung', 'Wenn eine Position mehr als 5 % oder das Depot mehr als 3 % vom letzten Schlusskurs abweicht. Höchstens einmal am Tag je Richtung.'],
   ['analyst', 'Analyst', 'Sonntags, wenn sich eine Einschätzung gegenüber der Vorwoche ändert. Welche, steht erst in der App.'],
   ['earnings', 'Quartalszahlen', 'Am Tag vor den Quartalszahlen einer Aktie aus Depot oder Watchlist. Rund um den Termin schwankt der Kurs oft stärker.'],
+  ['trading', 'Trading-Kursalarm', 'Wenn der Kurs eine Linie mit Alarm im Trading-Bereich kreuzt. Geprüft von 9 bis 21:30 Uhr.'],
   ['watchlist', 'Watchlist-Zielkurs', 'Wenn ein Wert auf der Watchlist deinen Zielkurs erreicht. Den Zielkurs setzt du im Portfolio unter Watchlist.'],
 ];
 

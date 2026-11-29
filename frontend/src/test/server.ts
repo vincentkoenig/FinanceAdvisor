@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { BankConnection } from '../api/bank';
 import type { CalendarEvent } from '../api/events';
+import type { Drawing } from '../api/trading';
 import type { Goal } from '../api/goals';
 
 export const testUser = {
@@ -77,6 +78,10 @@ const initialData = () => ({
   },
   goals: { goals: [] as Goal[], total: 0, cash_balance: 2500 as number | null, over_by: 0 },
   calendar: { events: [] as CalendarEvent[], refreshing: false },
+  tradingCandles: Array.from({ length: 30 }, (_, i) => ({
+    time: `2026-10-${String(i + 1).padStart(2, '0')}`, open: 100 + i, high: 102 + i, low: 99 + i, close: 101 + i, volume: 1000,
+  })),
+  drawings: [] as Drawing[],
   chart: {
     asset: { id: 3, name: 'SAP SE', symbol: 'SAP.DE', asset_type: 'stock', currency: 'EUR' },
     range: '1y',
@@ -189,6 +194,8 @@ export const sent: { settings?: unknown; import?: unknown; buy?: unknown; sell?:
 
 // Angefragte Zeiträume des Kurs-Charts (Tests leeren die Liste selbst)
 export const chartRanges: string[] = [];
+// Angefragte Trading-Charts als 'SYMBOL Zeiteinheit'
+export const tradingRequests: string[] = [];
 
 // Suchtreffer: ein bekanntes Asset und eines, das erst angelegt werden muss
 export const searchResults = [
@@ -308,6 +315,39 @@ export const handlers = [
   http.get('/api/v1/me/positions/:id/lots', () => HttpResponse.json({ current_price: 100, lots: data.lots })),
   http.get('/api/v1/me/goals', () => HttpResponse.json(data.goals)),
   http.get('/api/v1/me/calendar', () => HttpResponse.json(data.calendar)),
+  http.get('/api/v1/me/trading/search', ({ request }) => {
+    const query = new URL(request.url).searchParams.get('query') ?? '';
+    return HttpResponse.json({ results: query.toLowerCase().startsWith('app')
+      ? [{ symbol: 'AAPL', name: 'Apple Inc.', exchange: 'NASDAQ', type: 'Aktie' }] : [] });
+  }),
+  http.get('/api/v1/me/trading/chart', ({ request }) => {
+    const url = new URL(request.url);
+    const symbol = url.searchParams.get('symbol')!;
+    const interval = url.searchParams.get('interval') ?? '1d';
+    tradingRequests.push(`${symbol} ${interval}`);
+    if (symbol === 'LEER') return HttpResponse.json({ error: 'Für LEER gibt es in dieser Zeiteinheit keine Kurse.' }, { status: 404 });
+    return HttpResponse.json({ symbol, interval, currency: 'EUR', candles: data.tradingCandles });
+  }),
+  http.get('/api/v1/me/trading/drawings', ({ request }) => {
+    const symbol = new URL(request.url).searchParams.get('symbol');
+    return HttpResponse.json(data.drawings.filter((d) => d.symbol === symbol));
+  }),
+  http.post('/api/v1/me/trading/drawings', async ({ request }) => {
+    const body = await request.json() as Omit<Drawing, 'id' | 'alert_direction' | 'alert_triggered_at'>;
+    const drawing: Drawing = { ...body, id: 500 + data.drawings.length, alert: !!body.alert, alert_direction: null, alert_triggered_at: null };
+    data.drawings.push(drawing);
+    return HttpResponse.json(drawing, { status: 201 });
+  }),
+  http.put('/api/v1/me/trading/drawings/:id', async ({ params, request }) => {
+    const body = await request.json() as { alert?: boolean };
+    const drawing = data.drawings.find((d) => d.id === Number(params.id))!;
+    if (body.alert !== undefined) Object.assign(drawing, { alert: body.alert, alert_direction: body.alert ? 'above' : null, alert_triggered_at: null });
+    return HttpResponse.json(drawing);
+  }),
+  http.delete('/api/v1/me/trading/drawings/:id', ({ params }) => {
+    data.drawings = data.drawings.filter((d) => d.id !== Number(params.id));
+    return HttpResponse.json({ message: 'Zeichnung gelöscht' });
+  }),
   http.get('/api/v1/me/assets/:id/chart', ({ params, request }) => {
     const range = new URL(request.url).searchParams.get('range') ?? '1y';
     chartRanges.push(range);

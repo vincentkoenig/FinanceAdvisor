@@ -17,6 +17,7 @@ export const NAV: NavItem[] = [
   { label: 'Portfolio', short: 'Portfolio', icon: 'chart', to: '/portfolio' },
   { label: 'Haushaltsbuch', short: 'Budget', icon: 'wallet', to: '/budget' },
   { label: 'Verträge', short: 'Verträge', icon: 'doc', to: '/contracts' },
+  { label: 'Trading', short: 'Trading', icon: 'candles', to: '/trading' },
   { label: 'Chat', short: 'Chat', icon: 'chat', to: '/chat' },
   { label: 'Analyse', short: 'Analyse', icon: 'chart', to: '/analyse' },
 ];

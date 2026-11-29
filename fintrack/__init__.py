@@ -109,6 +109,7 @@ def create_app(config_name=None, config_overrides=None):
     from fintrack.insights import routes as insights_routes
     from fintrack.portfolio import analysis, routes as portfolio_routes
     from fintrack.push import routes as push_routes
+    from fintrack.trading import routes as trading_routes
 
     # Das React-Frontend liegt unter /app (/ leitet dorthin), die JSON-API unter /api/v1.
     # Jeder Blueprint schützt sich selbst: Bereiche mit Nutzerdaten über
@@ -120,7 +121,7 @@ def create_app(config_name=None, config_overrides=None):
     for blueprint in (auth_routes.bp, portfolio_routes.bp, analysis.bp, budget_routes.bp,
                       chat_routes.bp, contract_routes.bp, import_routes.bp, insights_routes.bp,
                       account_routes.bp, push_routes.bp, analyst_routes.bp, passkey_routes.bp,
-                      bank_routes.bp, bank_routes.callback_bp, goal_routes.bp, event_routes.bp):
+                      bank_routes.bp, bank_routes.callback_bp, goal_routes.bp, event_routes.bp, trading_routes.bp):
         app.register_blueprint(blueprint, url_prefix=API_PREFIX)
     app.register_blueprint(admin_routes.bp, url_prefix=f'{API_PREFIX}/admin')
 

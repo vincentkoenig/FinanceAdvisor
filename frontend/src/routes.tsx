@@ -19,6 +19,7 @@ const DepotImportPage = lazyPage(() => import('./features/portfolio/DepotImportP
 const SharedPage = lazyPage(() => import('./features/share/SharedPage').then((m) => ({ default: m.SharedPage })));
 const ImportPage = lazyPage(() => import('./features/budget/ImportPage').then((m) => ({ default: m.ImportPage })));
 const ContractsPage = lazyPage(() => import('./features/contracts/ContractsPage').then((m) => ({ default: m.ContractsPage })));
+const TradingPage = lazyPage(() => import('./features/trading/TradingPage').then((m) => ({ default: m.TradingPage })));
 const ChatPage = lazyPage(() => import('./features/chat/ChatPage').then((m) => ({ default: m.ChatPage })));
 const AnalysePage = lazyPage(() => import('./features/analyse/AnalysePage').then((m) => ({ default: m.AnalysePage })));
 const SettingsPage = lazyPage(() => import('./features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
@@ -66,6 +67,7 @@ export const routes: RouteObject[] = [
               { path: 'budget/import', element: <ImportPage /> },
               { path: 'import/shared', element: <SharedPage /> },
               { path: 'contracts', element: <ContractsPage /> },
+              { path: 'trading', element: <TradingPage /> },
               { path: 'chat', element: <ChatPage /> },
               { path: 'analyse', element: <AnalysePage /> },
               { path: 'settings', element: <SettingsPage /> },
