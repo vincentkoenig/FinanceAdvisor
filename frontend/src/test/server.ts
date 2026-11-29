@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { BankConnection } from '../api/bank';
 import type { CalendarEvent } from '../api/events';
-import type { Drawing, OrderInput, PaperOrder, PaperOverview } from '../api/trading';
+import type { Drawing, OrderInput, PaperOrder, PaperOverview, ScreenerRow } from '../api/trading';
 import type { Goal } from '../api/goals';
 
 export const testUser = {
@@ -82,6 +82,14 @@ const initialData = () => ({
     time: `2026-10-${String(i + 1).padStart(2, '0')}`, open: 100 + i, high: 102 + i, low: 99 + i, close: 101 + i, volume: 1000,
   })),
   drawings: [] as Drawing[],
+  screener: [
+    { symbol: 'SAP.DE', name: 'SAP', currency: 'EUR', price: 195.64, change_1d: 2.5, change_1m: -4, change_1y: 10, gap_pct: 0.5, high_52w: 230, low_52w: 140,
+      from_high_pct: -15, from_low_pct: 39, rsi14: 38, sma50: 190, sma200: 180, sma200_rising: true, cross: null, rel_volume: 1.2, earnings_date: '2026-11-02' },
+    { symbol: 'RHM.DE', name: 'Rheinmetall', currency: 'EUR', price: 1800, change_1d: 4.1, change_1m: 12, change_1y: 80, gap_pct: 1, high_52w: 1810, low_52w: 900,
+      from_high_pct: -0.5, from_low_pct: 100, rsi14: 74, sma50: 1600, sma200: 1300, sma200_rising: true, cross: null, rel_volume: 2.6, earnings_date: null },
+    { symbol: 'BAYN.DE', name: 'Bayer', currency: 'EUR', price: 25, change_1d: -3.2, change_1m: -12, change_1y: -30, gap_pct: -2, high_52w: 40, low_52w: 24.5,
+      from_high_pct: -37, from_low_pct: 2, rsi14: 24, sma50: 28, sma200: 31, sma200_rising: false, cross: 'death', rel_volume: 0.9, earnings_date: null },
+  ] as ScreenerRow[],
   paper: {
     account: { start_balance: 10000, cash: 10000, fee: 1, equity: 10000, pnl_eur: 0, pnl_pct: 0, reset_at: null },
     positions: [], open_orders: [], history: [],
@@ -352,6 +360,10 @@ export const handlers = [
     return HttpResponse.json(drawing);
   }),
   http.get('/api/v1/me/trading/paper', () => HttpResponse.json(data.paper)),
+  http.get('/api/v1/me/trading/screener', ({ request }) => {
+    const universe = new URL(request.url).searchParams.get('universe') ?? 'dax';
+    return HttpResponse.json({ universe, rows: universe === 'dax' ? data.screener : [], as_of: '2026-10-29', updated_at: '2026-10-29T23:40:00', refreshing: false });
+  }),
   http.get('/api/v1/me/trading/paper/quote', ({ request }) => {
     const symbol = new URL(request.url).searchParams.get('symbol')!;
     return HttpResponse.json({ symbol, price: 130, currency: 'EUR', fx_rate: 1, price_eur: 130 });

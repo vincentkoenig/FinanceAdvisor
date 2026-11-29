@@ -84,6 +84,13 @@ def manual_refresh_calendar():
     return _start('calendar')
 
 
+@bp.route('/run-screener', methods=['POST'])
+@require_admin_key
+def manual_run_screener():
+    """Screener-Scan im Hintergrund, sonst nachts um 23:30 Uhr."""
+    return _start('screener')
+
+
 @bp.route('/run-daily-jobs', methods=['POST'])
 @require_admin_key
 def run_daily_jobs():

@@ -190,3 +190,38 @@ export function usePaperActions() {
     }),
   };
 }
+
+// ─── Screener ───
+
+export type Universe = 'dax' | 'mdax' | 'sp500' | 'ndx' | 'crypto';
+export type ScreenerRow = {
+  symbol: string;
+  name: string;
+  currency: string | null;
+  price: number;
+  change_1d: number | null;
+  change_1m: number | null;
+  change_1y: number | null;
+  gap_pct: number | null;
+  high_52w: number | null;
+  low_52w: number | null;
+  from_high_pct: number | null;
+  from_low_pct: number | null;
+  rsi14: number | null;
+  sma50: number | null;
+  sma200: number | null;
+  sma200_rising: boolean | null;
+  cross: 'golden' | 'death' | null;
+  rel_volume: number | null;
+  earnings_date: string | null;
+};
+export type Screener = { universe: Universe; rows: ScreenerRow[]; as_of: string | null; updated_at: string | null; refreshing: boolean };
+
+export function useScreener(universe: Universe) {
+  return useQuery({
+    queryKey: ['trading', 'screener', universe],
+    queryFn: () => api<Screener>(`/me/trading/screener?universe=${universe}`),
+    staleTime: 10 * 60 * 1000,
+    refetchInterval: (query) => (query.state.data?.refreshing || (query.state.data && query.state.data.rows.length === 0) ? 30_000 : false),
+  });
+}

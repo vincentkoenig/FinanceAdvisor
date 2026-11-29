@@ -26,6 +26,7 @@ const PAGES = [
   ['/chat', 'Chat'],
   ['/trading', 'Trading'],
   ['/trading?tab=paper', 'Trading'],
+  ['/trading?tab=screener', 'Trading'],
   ['/portfolio/asset/3', 'SAP SE'],
   ['/analyse', 'Analyse'],
   ['/settings', 'Einstellungen'],

@@ -38,3 +38,8 @@
 @media (max-width: 767px) { .paper-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .paper-row { flex-wrap: wrap; }
 .plain-btn.left { text-align: left; }
+.screener-hint { margin: 8px 0 12px; }
+.screener-table .name-cell { display: flex; flex-direction: column; min-width: 160px; }
+.screener-table td .pill + .pill { margin-left: 4px; }
+.trend-up { background: color-mix(in srgb, var(--positive) 14%, var(--surface)); color: var(--positive); }
+.trend-down { background: color-mix(in srgb, var(--negative) 14%, var(--surface)); color: var(--negative); }

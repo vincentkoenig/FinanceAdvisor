@@ -223,6 +223,10 @@ def no_fallback_network(monkeypatch):
     # Notenbank-Seiten nie abrufen; die Termin-Abfrage stößt keinen Abruf im Hintergrund an
     monkeypatch.setattr(event_sources, 'requests', _NoNetwork)
     monkeypatch.setitem(events._state, 'last_attempt', datetime.now())
+    # Screener: nie ins Netz, kein Scan im Hintergrund durch die Abfrage
+    from fintrack.screener import service as screener, sources as screener_sources
+    monkeypatch.setattr(screener_sources, 'requests', _NoNetwork)
+    monkeypatch.setitem(screener._state, 'last_attempt', datetime.now())
     monkeypatch.delenv('ALPHAVANTAGE_API_KEY', raising=False)
     monkeypatch.delenv('COINGECKO_API_KEY', raising=False)
     # Ohne Schlüssel sucht insights/news.py nie bei Tavily; Tests, die News prüfen, ersetzen _search
