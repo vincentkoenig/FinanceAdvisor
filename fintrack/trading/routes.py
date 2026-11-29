@@ -8,6 +8,14 @@ Chart-Arbeitsplatz (Phase 10.1):
 - POST   /me/trading/drawings                  Zeichnung anlegen (optional mit Kursalarm)
 - PUT    /me/trading/drawings/<id>             verschieben oder Kursalarm ein/aus (wieder scharf stellen)
 - DELETE /me/trading/drawings/<id>             löschen
+
+Probehandel mit Spielgeld (Phase 10.2, trading/paper.py):
+- GET    /me/trading/paper                     Konto, Positionen, Aufträge, Journal, Auswertung
+- GET    /me/trading/paper/quote?symbol=       aktueller Kurs mit Euro-Umrechnung (für die Ordermaske)
+- POST   /me/trading/paper/orders              Auftrag (Market sofort, Limit/Stop wartend)
+- DELETE /me/trading/paper/orders/<id>         wartenden Auftrag streichen
+- PUT    /me/trading/paper/positions/<id>      Stop-Loss und Kursziel ändern
+- POST   /me/trading/paper/reset               Konto mit neuem Spielgeld neu starten
 """
 
 import json
@@ -21,8 +29,8 @@ from fintrack.api import ApiError, RequestModel, parse_body, parse_query
 from fintrack.auth.session import current_user_key, get_own, protect_blueprint
 from fintrack.extensions import db, limiter
 from fintrack.market import quotes, yahoo
-from fintrack.models import TradingDrawing
-from fintrack.trading import alerts, chart
+from fintrack.models import PaperOrder, PaperPosition, TradingDrawing
+from fintrack.trading import alerts, chart, paper
 
 bp = Blueprint('trading', __name__)
 protect_blueprint(bp)
@@ -178,3 +186,88 @@ def delete_drawing(drawing_id):
     db.session.commit()
     alerts.invalidate()
     return jsonify({'message': 'Zeichnung gelöscht'}), 200
+
+
+# ─── Probehandel ──────────────────────────────────────────────────────────────
+
+class OrderInput(RequestModel):
+    symbol: str = Field(pattern=SYMBOL)
+    name: Optional[str] = Field(default=None, max_length=120)
+    side: Literal['buy', 'sell']
+    order_type: Literal['market', 'limit', 'stop'] = 'market'
+    quantity: float = Field(gt=0, le=1e9)
+    trigger_price: Optional[float] = Field(default=None, gt=0)
+    stop_loss: Optional[float] = Field(default=None, gt=0)
+    take_profit: Optional[float] = Field(default=None, gt=0)
+    note: Optional[str] = Field(default=None, max_length=300)
+
+
+class PositionLimits(RequestModel):
+    stop_loss: Optional[float] = Field(default=None, gt=0)
+    take_profit: Optional[float] = Field(default=None, gt=0)
+
+
+class ResetInput(RequestModel):
+    start_balance: float = Field(default=paper.START_BALANCE, ge=100, le=10_000_000)
+    fee: float = Field(default=paper.DEFAULT_FEE, ge=0, le=100)
+
+
+@bp.route('/me/trading/paper', methods=['GET'])
+def paper_overview():
+    return jsonify(paper.overview(current_user.id)), 200
+
+
+@bp.route('/me/trading/paper/quote', methods=['GET'])
+@limiter.limit('120 per minute', key_func=current_user_key)
+def paper_quote():
+    symbol = parse_query(SymbolQuery).symbol
+    found = paper.quote(symbol)
+    if not found:
+        raise ApiError(502, f'Kein aktueller Kurs für {symbol}.')
+    price, currency, rate = found
+    return jsonify({'symbol': symbol, 'price': price, 'currency': currency, 'fx_rate': rate, 'price_eur': round(price * rate, 6)}), 200
+
+
+@bp.route('/me/trading/paper/orders', methods=['POST'])
+@limiter.limit('60 per minute', key_func=current_user_key)
+def paper_order():
+    data = parse_body(OrderInput)
+    if data.order_type != 'market' and data.trigger_price is None:
+        raise ApiError(400, 'Für Limit- und Stop-Aufträge fehlt der Kurs')
+    if data.side == 'buy' and data.stop_loss and data.take_profit and data.stop_loss >= data.take_profit:
+        raise ApiError(400, 'Der Stop-Loss muss unter dem Kursziel liegen')
+    order = paper.place_order(current_user.id, data)
+    status = {'filled': 'ausgeführt', 'open': 'wartet', 'rejected': 'abgelehnt'}[order.status]
+    return jsonify({'message': f'Auftrag {status}', 'order': paper._order(order)}), 201
+
+
+@bp.route('/me/trading/paper/orders/<int:order_id>', methods=['DELETE'])
+def paper_cancel(order_id):
+    order = get_own(PaperOrder, order_id)
+    if not order or order.status != 'open':
+        raise ApiError(404, 'Kein wartender Auftrag gefunden')
+    order.status, order.reason = 'cancelled', 'gestrichen'
+    db.session.commit()
+    paper.invalidate()
+    return jsonify({'message': 'Auftrag gestrichen'}), 200
+
+
+@bp.route('/me/trading/paper/positions/<int:position_id>', methods=['PUT'])
+def paper_limits(position_id):
+    position = get_own(PaperPosition, position_id)
+    if not position:
+        raise ApiError(404, 'Position nicht gefunden')
+    data = parse_body(PositionLimits)
+    if data.stop_loss and data.take_profit and data.stop_loss >= data.take_profit:
+        raise ApiError(400, 'Der Stop-Loss muss unter dem Kursziel liegen')
+    position.stop_loss, position.take_profit = data.stop_loss, data.take_profit
+    db.session.commit()
+    paper.invalidate()
+    return jsonify({'message': 'Stop-Loss und Kursziel gespeichert'}), 200
+
+
+@bp.route('/me/trading/paper/reset', methods=['POST'])
+def paper_reset():
+    data = parse_body(ResetInput)
+    paper.reset(current_user.id, data.start_balance, data.fee)
+    return jsonify({'message': 'Spielgeld-Konto neu gestartet'}), 200

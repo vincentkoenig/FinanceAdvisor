@@ -74,3 +74,119 @@ export function useDrawingActions(symbol: string) {
     }),
   };
 }
+
+// ─── Probehandel mit Spielgeld ───
+
+export type PaperOrder = {
+  id: number;
+  symbol: string;
+  name: string;
+  side: 'buy' | 'sell';
+  order_type: 'market' | 'limit' | 'stop';
+  quantity: number;
+  trigger_price: number | null;
+  stop_loss: number | null;
+  take_profit: number | null;
+  note: string | null;
+  status: 'open' | 'filled' | 'cancelled' | 'rejected';
+  reason: string | null;
+  currency: string | null;
+  fill_price: number | null;
+  amount_eur: number | null;
+  fee: number | null;
+  created_at: string | null;
+  filled_at: string | null;
+};
+
+export type PaperPosition = {
+  id: number;
+  symbol: string;
+  name: string;
+  currency: string | null;
+  quantity: number;
+  avg_price: number;
+  cost_eur: number;
+  price: number | null;
+  value_eur: number | null;
+  pnl_eur: number | null;
+  pnl_pct: number | null;
+  stop_loss: number | null;
+  take_profit: number | null;
+  note: string | null;
+  opened_at: string | null;
+};
+
+export type PaperTrade = {
+  id: number;
+  symbol: string;
+  name: string;
+  quantity: number;
+  entry_price: number;
+  exit_price: number;
+  currency: string | null;
+  pnl_eur: number;
+  pnl_pct: number | null;
+  exit_reason: 'manual' | 'limit' | 'stop' | 'stop_loss' | 'take_profit';
+  note: string | null;
+  opened_at: string | null;
+  closed_at: string | null;
+};
+
+export type PaperOverview = {
+  account: { start_balance: number; cash: number; fee: number; equity: number; pnl_eur: number; pnl_pct: number | null; reset_at: string | null };
+  positions: PaperPosition[];
+  open_orders: PaperOrder[];
+  history: PaperOrder[];
+  trades: PaperTrade[];
+  stats: { trades: number; win_rate: number | null; avg_win: number | null; avg_loss: number | null; profit_factor: number | null; realized: number };
+};
+
+export type PaperQuote = { symbol: string; price: number; currency: string; fx_rate: number; price_eur: number };
+
+export type OrderInput = {
+  symbol: string;
+  name: string;
+  side: 'buy' | 'sell';
+  order_type: 'market' | 'limit' | 'stop';
+  quantity: number;
+  trigger_price?: number | null;
+  stop_loss?: number | null;
+  take_profit?: number | null;
+  note?: string | null;
+};
+
+const paperKey = ['trading', 'paper'];
+
+export function usePaper() {
+  return useQuery({ queryKey: paperKey, queryFn: () => api<PaperOverview>('/me/trading/paper'), refetchInterval: 60_000 });
+}
+
+export function usePaperQuote(symbol: string) {
+  return useQuery({
+    queryKey: ['trading', 'paper-quote', symbol],
+    queryFn: () => api<PaperQuote>(`/me/trading/paper/quote?symbol=${encodeURIComponent(symbol)}`),
+    refetchInterval: 60_000,
+    retry: false,
+  });
+}
+
+export function usePaperActions() {
+  const client = useQueryClient();
+  const refresh = () => client.invalidateQueries({ queryKey: paperKey });
+  return {
+    order: useMutation({
+      mutationFn: (body: OrderInput) => api<{ message: string; order: PaperOrder }>('/me/trading/paper/orders', { method: 'POST', body }),
+      onSuccess: refresh,
+    }),
+    cancel: useMutation({ mutationFn: (id: number) => api(`/me/trading/paper/orders/${id}`, { method: 'DELETE' }), onSuccess: refresh }),
+    limits: useMutation({
+      mutationFn: ({ id, ...body }: { id: number; stop_loss: number | null; take_profit: number | null }) =>
+        api(`/me/trading/paper/positions/${id}`, { method: 'PUT', body }),
+      onSuccess: refresh,
+    }),
+    reset: useMutation({
+      mutationFn: (body: { start_balance: number; fee: number }) => api('/me/trading/paper/reset', { method: 'POST', body }),
+      onSuccess: refresh,
+    }),
+  };
+}

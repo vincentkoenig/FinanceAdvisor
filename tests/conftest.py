@@ -189,12 +189,12 @@ def fake_yahoo(monkeypatch):
                  'fetch_fundamentals', 'fetch_calendar', 'fetch_daily_ohlc', 'fetch_ohlc'):
         monkeypatch.setattr(yahoo, name, getattr(fake, name))
     from fintrack.portfolio import chart
-    from fintrack.trading import alerts as line_alerts, chart as trading_chart
-    for cache in (prices, chart, trading_chart):
+    from fintrack.trading import alerts as line_alerts, chart as trading_chart, paper
+    for cache in (prices, chart, trading_chart, paper):
         cache.clear_cache()
     line_alerts.invalidate()
     yield fake
-    for cache in (prices, chart, trading_chart):
+    for cache in (prices, chart, trading_chart, paper):
         cache.clear_cache()
     line_alerts.invalidate()
 

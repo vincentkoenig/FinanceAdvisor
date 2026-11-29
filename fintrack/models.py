@@ -448,6 +448,95 @@ class TradingDrawing(db.Model):
     created_at = db.Column(db.DateTime, default=db.func.now())
 
 
+class PaperAccount(db.Model):
+    """
+    PaperAccount Tabelle - das Spielgeld-Konto eines Nutzers im Probehandel (trading/paper.py), strikt
+    getrennt vom echten Depot. Beträge in Euro. fee: Gebühr je ausgeführtem Auftrag.
+    """
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), nullable=False, unique=True)
+    start_balance = db.Column(db.Float, nullable=False)
+    cash = db.Column(db.Float, nullable=False)
+    fee = db.Column(db.Float, nullable=False, default=1.0)
+    created_at = db.Column(db.DateTime, default=db.func.now())
+    reset_at = db.Column(db.DateTime)
+
+
+class PaperOrder(db.Model):
+    """
+    PaperOrder Tabelle - ein Auftrag im Probehandel. side 'buy'/'sell', order_type 'market', 'limit'
+    oder 'stop'; trigger_price (Limit- bzw. Stop-Kurs) in der Handelswährung. stop_loss/take_profit
+    (Handelswährung) gehen bei Kauf auf die Position über. status 'open', 'filled', 'cancelled' oder
+    'rejected' (reason sagt warum). Ausgeführt: fill_price (Handelswährung), fx_rate (1 Einheit in Euro),
+    fee und amount_eur (Kurswert in Euro ohne Gebühr).
+    """
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), nullable=False, index=True)
+    symbol = db.Column(db.String(40), nullable=False)
+    name = db.Column(db.String(120), nullable=False)
+    side = db.Column(db.String(4), nullable=False)
+    order_type = db.Column(db.String(6), nullable=False)
+    quantity = db.Column(db.Float, nullable=False)
+    trigger_price = db.Column(db.Float)
+    stop_loss = db.Column(db.Float)
+    take_profit = db.Column(db.Float)
+    note = db.Column(db.String(300))
+    status = db.Column(db.String(10), nullable=False, default='open')
+    reason = db.Column(db.String(120))
+    currency = db.Column(db.String(10))
+    fill_price = db.Column(db.Float)
+    fx_rate = db.Column(db.Float)
+    fee = db.Column(db.Float)
+    amount_eur = db.Column(db.Float)
+    created_at = db.Column(db.DateTime, default=db.func.now())
+    filled_at = db.Column(db.DateTime)
+
+
+class PaperPosition(db.Model):
+    """
+    PaperPosition Tabelle - offene Position im Probehandel (nur Kauf, kein Leerverkauf). avg_price in
+    der Handelswährung, cost_eur: gezahlte Euro inklusive Gebühren für die noch gehaltenen Stücke.
+    stop_loss/take_profit in der Handelswährung; die Prüfung alle 15 Minuten verkauft bei Erreichen.
+    """
+    __table_args__ = (db.UniqueConstraint('user_id', 'symbol'),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), nullable=False)
+    symbol = db.Column(db.String(40), nullable=False)
+    name = db.Column(db.String(120), nullable=False)
+    currency = db.Column(db.String(10))
+    quantity = db.Column(db.Float, nullable=False)
+    avg_price = db.Column(db.Float, nullable=False)
+    cost_eur = db.Column(db.Float, nullable=False)
+    stop_loss = db.Column(db.Float)
+    take_profit = db.Column(db.Float)
+    note = db.Column(db.String(300))
+    opened_at = db.Column(db.DateTime, default=db.func.now())
+
+
+class PaperTrade(db.Model):
+    """
+    PaperTrade Tabelle - abgeschlossener Trade im Probehandel (Verkauf aus einer Position), für Journal
+    und Auswertung. Kurse in der Handelswährung, Euro-Beträge inklusive Gebühren. exit_reason:
+    'manual', 'limit', 'stop', 'stop_loss' oder 'take_profit'. note: Begründung beim Kauf.
+    """
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), nullable=False, index=True)
+    symbol = db.Column(db.String(40), nullable=False)
+    name = db.Column(db.String(120), nullable=False)
+    currency = db.Column(db.String(10))
+    quantity = db.Column(db.Float, nullable=False)
+    entry_price = db.Column(db.Float, nullable=False)
+    exit_price = db.Column(db.Float, nullable=False)
+    cost_eur = db.Column(db.Float, nullable=False)
+    proceeds_eur = db.Column(db.Float, nullable=False)
+    pnl_eur = db.Column(db.Float, nullable=False)
+    exit_reason = db.Column(db.String(12), nullable=False)
+    note = db.Column(db.String(300))
+    opened_at = db.Column(db.DateTime)
+    closed_at = db.Column(db.DateTime, default=db.func.now())
+
+
 # ─── ANALYST ──────────────────────────────────────────────────────────────────
 
 class AnalystSignal(db.Model):
