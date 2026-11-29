@@ -14,6 +14,7 @@ import { useTheme } from './lib/theme';
 // Übersicht und Anmeldung sind sofort da; die übrigen Seiten kommen beim ersten Öffnen nach
 const PortfolioPage = lazyPage(() => import('./features/portfolio/PortfolioPage').then((m) => ({ default: m.PortfolioPage })));
 const BudgetPage = lazyPage(() => import('./features/budget/BudgetPage').then((m) => ({ default: m.BudgetPage })));
+const AssetPage = lazyPage(() => import('./features/asset/AssetPage').then((m) => ({ default: m.AssetPage })));
 const DepotImportPage = lazyPage(() => import('./features/portfolio/DepotImportPage').then((m) => ({ default: m.DepotImportPage })));
 const SharedPage = lazyPage(() => import('./features/share/SharedPage').then((m) => ({ default: m.SharedPage })));
 const ImportPage = lazyPage(() => import('./features/budget/ImportPage').then((m) => ({ default: m.ImportPage })));
@@ -60,6 +61,7 @@ export const routes: RouteObject[] = [
               { index: true, element: <HomePage /> },
               { path: 'portfolio', element: <PortfolioPage /> },
               { path: 'portfolio/import', element: <DepotImportPage /> },
+              { path: 'portfolio/asset/:assetId', element: <AssetPage /> },
               { path: 'budget', element: <BudgetPage /> },
               { path: 'budget/import', element: <ImportPage /> },
               { path: 'import/shared', element: <SharedPage /> },

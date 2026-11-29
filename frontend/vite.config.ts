@@ -42,7 +42,13 @@ export default defineConfig({
     // bleibt im Browser-Cache, neu geladen wird nur der eigene Code
     rolldownOptions: {
       output: {
-        codeSplitting: { groups: [{ name: 'vendor', test: /node_modules[\\/](react|react-dom|react-router|scheduler|@tanstack)[\\/]/ }] },
+        codeSplitting: {
+          groups: [
+            { name: 'vendor', test: /node_modules[\\/](react|react-dom|react-router|scheduler|@tanstack)[\\/]/ },
+            // Kerzenchart-Bibliothek, nur für die Detailseite eines Werts: eigene Grenze in scripts/check-size.mjs
+            { name: 'chart-lib', test: /node_modules[\\/](lightweight-charts|fancy-canvas)[\\/]/ },
+          ],
+        },
       },
     },
   },

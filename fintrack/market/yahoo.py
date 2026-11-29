@@ -123,6 +123,27 @@ def fetch_daily_closes(symbol, start, end=None):
     return closes
 
 
+def fetch_daily_ohlc(symbol, start):
+    """
+    Tageskerzen ab start bis heute als Liste von (Datum, Eröffnung, Hoch, Tief, Schluss) in der
+    Hauptwährung des Symbols, plus die Währung: ([...], 'EUR'). Wie fetch_daily_closes
+    unbereinigt. Tage ohne Handel fehlen. Für den Kurs-Chart (portfolio/chart.py).
+    """
+    ticker = yf.Ticker(yahoo_symbol(symbol))
+    history = ticker.history(start=start.isoformat(), auto_adjust=False)
+    if history is None or history.empty:
+        return [], None
+    currency, factor = normalize_currency(ticker.fast_info.get('currency'))
+    candles = []
+    for timestamp, row in history.iterrows():
+        values = [row['Open'], row['High'], row['Low'], row['Close']]
+        if any(value != value for value in values):  # NaN
+            continue
+        o, h, l, c = (round(float(value) * factor, 6) for value in values)
+        candles.append((timestamp.date(), o, max(h, o, c), min(l, o, c), c))
+    return candles, currency
+
+
 def fetch_fx_closes(currency, start, end=None):
     """
     Tageskurse "1 Einheit currency in Euro" (z.B. USD -> 0.897) von start
