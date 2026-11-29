@@ -173,3 +173,26 @@ class TestSearch:
 
         assert [(r['symbol'], r['type']) for r in results] == [('^GDAXI', 'Index'), ('EXS1.DE', 'ETF'), ('FDAX=F', 'Future')]
         assert client.get('/api/v1/me/trading/search?query=').status_code == 400
+
+
+class TestBacktestRoute:
+
+    def test_runs_with_warmup_and_returns_candles(self, client, fake_yahoo):
+        closes = [100 - (i % 40) * 0.8 if (i // 40) % 2 else 70 + (i % 40) * 0.8 for i in range(900)]
+        first = TODAY - timedelta(days=899)
+        fake_yahoo.trading[('SAP.DE', '1d')] = (
+            [(first + timedelta(days=i), c, c + 1, c - 1, c, 100) for i, c in enumerate(closes)], 'EUR')
+
+        response = client.post('/api/v1/me/trading/backtest', json={'symbol': 'SAP.DE', 'strategy': 'rsi', 'years': 1})
+
+        assert response.status_code == 200
+        data = response.get_json()
+        assert data['currency'] == 'EUR' and data['params'] == {'low': 30, 'high': 70}
+        assert data['stats']['start'] == data['candles'][0]['time'] == data['curve'][0]['date']
+        assert len(data['candles']) == len(data['curve'])
+        assert data['stats']['trades'] >= 1
+
+    def test_validation_and_missing_data(self, client):
+        assert client.post('/api/v1/me/trading/backtest', json={'symbol': 'SAP.DE', 'strategy': 'zufall'}).status_code == 400
+        assert client.post('/api/v1/me/trading/backtest', json={'symbol': 'SAP.DE', 'strategy': 'rsi', 'years': 7}).status_code == 400
+        assert client.post('/api/v1/me/trading/backtest', json={'symbol': 'LEER', 'strategy': 'rsi'}).status_code == 404

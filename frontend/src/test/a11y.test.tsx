@@ -27,6 +27,8 @@ const PAGES = [
   ['/trading', 'Trading'],
   ['/trading?tab=paper', 'Trading'],
   ['/trading?tab=screener', 'Trading'],
+  ['/trading?tab=backtest', 'Trading'],
+  ['/trading?tab=replay', 'Trading'],
   ['/portfolio/asset/3', 'SAP SE'],
   ['/analyse', 'Analyse'],
   ['/settings', 'Einstellungen'],

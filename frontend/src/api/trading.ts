@@ -225,3 +225,31 @@ export function useScreener(universe: Universe) {
     refetchInterval: (query) => (query.state.data?.refreshing || (query.state.data && query.state.data.rows.length === 0) ? 30_000 : false),
   });
 }
+
+// ─── Strategien testen ───
+
+export type Strategy = 'analyst' | 'cross' | 'rsi' | 'breakout';
+export type BacktestTrade = { entry_date: string; entry_price: number; exit_date: string; exit_price: number; return_pct: number; days: number };
+export type BacktestResult = {
+  symbol: string;
+  currency: string | null;
+  years: number;
+  strategy: Strategy;
+  params: Record<string, number>;
+  trades: BacktestTrade[];
+  open_trade: { entry_date: string; entry_price: number; current_price: number; return_pct: number } | null;
+  curve: { date: string; equity: number; buy_hold: number; invested: boolean }[];
+  candles: TradingCandle[];
+  stats: {
+    start: string; end: string; final_equity: number; return_pct: number; buy_hold_return_pct: number;
+    max_drawdown_pct: number; buy_hold_max_drawdown_pct: number; trades: number; win_rate: number | null;
+    avg_trade_pct: number | null; exposure_pct: number;
+  };
+};
+
+export function useBacktest() {
+  return useMutation({
+    mutationFn: (body: { symbol: string; strategy: Strategy; params: Record<string, number>; years: number; fee_pct: number }) =>
+      api<BacktestResult>('/me/trading/backtest', { method: 'POST', body }),
+  });
+}
