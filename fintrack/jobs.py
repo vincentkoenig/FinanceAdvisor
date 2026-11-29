@@ -38,6 +38,7 @@ from fintrack.market.service import update_all_prices
 from fintrack.portfolio.dividends import process_dividends_for_all_users
 from fintrack.push.alerts import invalidate as invalidate_alerts, run_price_alerts
 from fintrack.push.notify import notify_all_users
+from fintrack.trading.paper import run_paper_orders
 
 logger = logging.getLogger(__name__)
 
@@ -169,7 +170,9 @@ def start_scheduler(flask_app):
     scheduler.add_job(start_job, 'cron', hour=8, minute=0, args=[flask_app, 'notify'])
     # Eigene Sperre statt start_job: der Status des täglichen Laufs bleibt so lesbar
     scheduler.add_job(run_price_alerts, 'cron', hour='9-21', minute='0,30', args=[flask_app])
+    # Probehandel: wartende Aufträge, Stop-Loss und Kursziele alle 15 Minuten, auch nachts (Krypto)
+    scheduler.add_job(run_paper_orders, 'cron', minute='*/15', args=[flask_app])
     # Wochenende: die Börsen sind zu, Grundlage sind die Schlusskurse vom Freitag
     scheduler.add_job(start_job, 'cron', day_of_week='sun', hour=18, minute=0, args=[flask_app, 'analyst'])
     scheduler.start()
-    print(f'Scheduler started - daily jobs 22:30, push 08:00, price alerts 9:00-21:30, analyst Sun 18:00 {TIMEZONE}')
+    print(f'Scheduler started - daily jobs 22:30, push 08:00, price alerts 9:00-21:30, analyst Sun 18:00, paper orders every 15 min {TIMEZONE}')

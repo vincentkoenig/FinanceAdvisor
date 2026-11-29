@@ -25,6 +25,7 @@ const PAGES = [
   ['/portfolio/import', 'Abrechnungen importieren'],
   ['/chat', 'Chat'],
   ['/trading', 'Trading'],
+  ['/trading?tab=paper', 'Trading'],
   ['/portfolio/asset/3', 'SAP SE'],
   ['/analyse', 'Analyse'],
   ['/settings', 'Einstellungen'],

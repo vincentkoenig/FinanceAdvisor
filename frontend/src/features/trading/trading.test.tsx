@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DrawingPoint } from '../../api/trading';
 import { renderApp } from '../../test/renderApp';
-import { data, session, tradingRequests } from '../../test/server';
+import { data, sent, session, tradingRequests } from '../../test/server';
 import { atr, bollinger, ema, fibPrices, macd, rsi, sma, stochastic, williamsR, type Bar } from './indicators';
 
 // jsdom kann kein Canvas zeichnen: der Chart zeigt seine Eingaben und bietet Klicks als Knöpfe an
@@ -126,5 +126,55 @@ describe('Kurse aus Klicks', () => {
     const { roundPrice } = await vi.importActual<typeof import('./TradingChart')>('./TradingChart');
     expect(roundPrice(212.83634)).toBe(212.84);
     expect(roundPrice(0.000123456)).toBe(0.0001235);
+  });
+});
+
+describe('Probehandel', () => {
+  it('kauft mit Spielgeld, zeigt die Position im Chart und das Journal', async () => {
+    const user = userEvent.setup();
+    renderApp('/trading?tab=paper&symbol=SAP.DE');
+    const account = await screen.findByRole('region', { name: 'Spielgeld-Konto' });
+    expect(account).toHaveTextContent('Kontowert10.000,00 €');
+    expect(await screen.findByText(/Kurs 130,00 EUR/)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Stück'), '10');
+    expect(screen.getByText(/ca\. 1\.300,00 € \+ 1,00 € Gebühr/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Stop-Loss'), '120');
+    await user.type(screen.getByLabelText('Warum kaufe ich? (Journal)'), 'Ausbruch');
+    await user.click(screen.getByRole('button', { name: 'Kaufen' }));
+
+    expect(sent.paperOrder).toEqual({ symbol: 'SAP.DE', name: 'SAP.DE', side: 'buy', order_type: 'market', quantity: 10,
+      trigger_price: null, stop_loss: 120, take_profit: null, note: 'Ausbruch' });
+    expect(await screen.findByText(/Kauf ausgeführt: 10 × SAP\.DE zu 130,00/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('extra')).toHaveTextContent('Einstand 10 St.,Stop-Loss'));
+    expect(screen.getByRole('region', { name: 'Positionen' })).toHaveTextContent('Einstand 130,00');
+
+    const journal = screen.getByRole('region', { name: 'Journal und Auswertung' });
+    expect(journal).toHaveTextContent('„Rücksetzer an der 200-Tage-Linie“');
+    expect(journal).toHaveTextContent('Kursziel');
+  });
+
+  it('legt einen Limit-Auftrag an, streicht ihn und startet das Konto neu', async () => {
+    const user = userEvent.setup();
+    renderApp('/trading?tab=paper&symbol=SAP.DE');
+    await screen.findByText(/Kurs 130,00 EUR/);
+    await user.click(screen.getByRole('button', { name: 'Limit' }));
+    await user.type(screen.getByLabelText('Stück'), '5');
+    await user.click(screen.getByRole('button', { name: 'Kaufen' }));
+    expect(await screen.findByText('Bitte einen Kurs eingeben.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Limit \(höchstens\)/), '125');
+    await user.click(screen.getByRole('button', { name: 'Kaufen' }));
+
+    const waiting = await screen.findByRole('region', { name: 'Wartende Aufträge' });
+    expect(waiting).toHaveTextContent('Limit-Kauf SAP.DE5 St. bei 125,00');
+    await user.click(within(waiting).getByRole('button', { name: 'Streichen' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Wartende Aufträge' })).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: 'Neu starten' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.clear(within(dialog).getByLabelText('Spielgeld in €'));
+    await user.type(within(dialog).getByLabelText('Spielgeld in €'), '25000');
+    await user.click(within(dialog).getByRole('button', { name: 'Neu starten' }));
+    await waitFor(() => expect(sent.paperReset).toEqual({ start_balance: 25000, fee: 1 }));
   });
 });

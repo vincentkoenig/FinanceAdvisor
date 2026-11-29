@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { BankConnection } from '../api/bank';
 import type { CalendarEvent } from '../api/events';
-import type { Drawing } from '../api/trading';
+import type { Drawing, OrderInput, PaperOrder, PaperOverview } from '../api/trading';
 import type { Goal } from '../api/goals';
 
 export const testUser = {
@@ -82,6 +82,13 @@ const initialData = () => ({
     time: `2026-10-${String(i + 1).padStart(2, '0')}`, open: 100 + i, high: 102 + i, low: 99 + i, close: 101 + i, volume: 1000,
   })),
   drawings: [] as Drawing[],
+  paper: {
+    account: { start_balance: 10000, cash: 10000, fee: 1, equity: 10000, pnl_eur: 0, pnl_pct: 0, reset_at: null },
+    positions: [], open_orders: [], history: [],
+    trades: [{ id: 1, symbol: 'SAP.DE', name: 'SAP SE', quantity: 5, entry_price: 180, exit_price: 200, currency: 'EUR', pnl_eur: 98,
+      pnl_pct: 10.9, exit_reason: 'take_profit', note: 'Rücksetzer an der 200-Tage-Linie', opened_at: '2026-10-01T10:00:00', closed_at: '2026-10-20T15:00:00' }],
+    stats: { trades: 1, win_rate: 100, avg_win: 98, avg_loss: null, profit_factor: null, realized: 98 },
+  } as PaperOverview,
   chart: {
     asset: { id: 3, name: 'SAP SE', symbol: 'SAP.DE', asset_type: 'stock', currency: 'EUR' },
     range: '1y',
@@ -190,7 +197,7 @@ export let data = initialData();
 export const resetData = () => { data = initialData(); };
 
 // Letzte Anfragen mit Inhalt, damit Tests prüfen können, was gesendet wurde
-export const sent: { settings?: unknown; import?: unknown; buy?: unknown; sell?: unknown; plan?: unknown; asset?: unknown; booking?: unknown; chat?: unknown; contract?: unknown; cancel?: unknown; link?: unknown; bankImport?: unknown; mapping?: unknown; depotImport?: unknown; cryptoMapping?: unknown; payees?: unknown; category?: unknown; bookingChange?: unknown; categoryChange?: unknown; rule?: unknown; balance?: unknown; dismissed?: unknown; target?: unknown; bankConnect?: unknown; bankReview?: unknown; priceAccept?: unknown; priceDismiss?: unknown; goal?: unknown; goalEntry?: unknown } = {};
+export const sent: { settings?: unknown; import?: unknown; buy?: unknown; sell?: unknown; plan?: unknown; asset?: unknown; booking?: unknown; chat?: unknown; contract?: unknown; cancel?: unknown; link?: unknown; bankImport?: unknown; mapping?: unknown; depotImport?: unknown; cryptoMapping?: unknown; payees?: unknown; category?: unknown; bookingChange?: unknown; categoryChange?: unknown; rule?: unknown; balance?: unknown; dismissed?: unknown; target?: unknown; bankConnect?: unknown; bankReview?: unknown; priceAccept?: unknown; priceDismiss?: unknown; goal?: unknown; goalEntry?: unknown; paperOrder?: unknown; paperReset?: unknown } = {};
 
 // Angefragte Zeiträume des Kurs-Charts (Tests leeren die Liste selbst)
 export const chartRanges: string[] = [];
@@ -343,6 +350,37 @@ export const handlers = [
     const drawing = data.drawings.find((d) => d.id === Number(params.id))!;
     if (body.alert !== undefined) Object.assign(drawing, { alert: body.alert, alert_direction: body.alert ? 'above' : null, alert_triggered_at: null });
     return HttpResponse.json(drawing);
+  }),
+  http.get('/api/v1/me/trading/paper', () => HttpResponse.json(data.paper)),
+  http.get('/api/v1/me/trading/paper/quote', ({ request }) => {
+    const symbol = new URL(request.url).searchParams.get('symbol')!;
+    return HttpResponse.json({ symbol, price: 130, currency: 'EUR', fx_rate: 1, price_eur: 130 });
+  }),
+  http.post('/api/v1/me/trading/paper/orders', async ({ request }) => {
+    const body = await request.json() as OrderInput;
+    sent.paperOrder = body;
+    const filled = body.order_type === 'market';
+    if (filled && body.side === 'buy') {
+      data.paper.account.cash -= body.quantity * 130 + 1;
+      data.paper.positions.push({ id: 700 + data.paper.positions.length, symbol: body.symbol, name: body.name, currency: 'EUR', quantity: body.quantity,
+        avg_price: 130, cost_eur: body.quantity * 130 + 1, price: 130, value_eur: body.quantity * 130, pnl_eur: -1, pnl_pct: -0.1,
+        stop_loss: body.stop_loss ?? null, take_profit: body.take_profit ?? null, note: body.note ?? null, opened_at: '2026-11-30T10:00:00' });
+    }
+    const order = { id: 900, symbol: body.symbol, name: body.name, side: body.side, order_type: body.order_type, quantity: body.quantity,
+      trigger_price: body.trigger_price ?? null, stop_loss: body.stop_loss ?? null, take_profit: body.take_profit ?? null, note: body.note ?? null,
+      status: filled ? 'filled' : 'open', reason: null, currency: 'EUR', fill_price: filled ? 130 : null, amount_eur: null, fee: 1,
+      created_at: '2026-11-30T10:00:00', filled_at: null } as PaperOrder;
+    if (!filled) data.paper.open_orders.push(order);
+    return HttpResponse.json({ message: 'ok', order }, { status: 201 });
+  }),
+  http.delete('/api/v1/me/trading/paper/orders/:id', ({ params }) => {
+    data.paper.open_orders = data.paper.open_orders.filter((o) => o.id !== Number(params.id));
+    return HttpResponse.json({ message: 'Auftrag gestrichen' });
+  }),
+  http.post('/api/v1/me/trading/paper/reset', async ({ request }) => {
+    sent.paperReset = await request.json();
+    data.paper.positions = [];
+    return HttpResponse.json({ message: 'ok' });
   }),
   http.delete('/api/v1/me/trading/drawings/:id', ({ params }) => {
     data.drawings = data.drawings.filter((d) => d.id !== Number(params.id));

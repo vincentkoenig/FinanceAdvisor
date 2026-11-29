@@ -5,11 +5,12 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { ChartWorkspace } from './ChartWorkspace';
+import { PaperTab } from './PaperTab';
 import { rememberSymbol, recentSymbols } from './symbols';
 import './trading.css';
 
-type Tab = 'chart';
-const TABS: { id: Tab; label: string }[] = [{ id: 'chart', label: 'Chart' }];
+type Tab = 'chart' | 'paper';
+const TABS: { id: Tab; label: string }[] = [{ id: 'chart', label: 'Chart' }, { id: 'paper', label: 'Probehandel' }];
 
 export const DEFAULT_SYMBOL = '^GDAXI';
 
@@ -43,6 +44,7 @@ export function TradingPage() {
       </div>
       <div role="tabpanel" id="trading-panel" aria-labelledby={`trading-tab-${tab}`} className="tab-panel trading-panel">
         {tab === 'chart' && <ChartWorkspace symbol={symbol} onSymbol={select} />}
+        {tab === 'paper' && <PaperTab symbol={symbol} onSymbol={select} />}
       </div>
     </>
   );
