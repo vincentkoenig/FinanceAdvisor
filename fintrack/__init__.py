@@ -104,6 +104,7 @@ def create_app(config_name=None, config_overrides=None):
     from fintrack.budget import routes as budget_routes
     from fintrack.chat import routes as chat_routes
     from fintrack.contracts import routes as contract_routes
+    from fintrack.events import routes as event_routes
     from fintrack.imports import routes as import_routes
     from fintrack.insights import routes as insights_routes
     from fintrack.portfolio import analysis, routes as portfolio_routes
@@ -119,7 +120,7 @@ def create_app(config_name=None, config_overrides=None):
     for blueprint in (auth_routes.bp, portfolio_routes.bp, analysis.bp, budget_routes.bp,
                       chat_routes.bp, contract_routes.bp, import_routes.bp, insights_routes.bp,
                       account_routes.bp, push_routes.bp, analyst_routes.bp, passkey_routes.bp,
-                      bank_routes.bp, bank_routes.callback_bp, goal_routes.bp):
+                      bank_routes.bp, bank_routes.callback_bp, goal_routes.bp, event_routes.bp):
         app.register_blueprint(blueprint, url_prefix=API_PREFIX)
     app.register_blueprint(admin_routes.bp, url_prefix=f'{API_PREFIX}/admin')
 

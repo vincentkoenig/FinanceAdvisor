@@ -1,11 +1,12 @@
 """
 jobs.py - Tägliche Hintergrundjobs und ihr Scheduler.
 
-Ein Lauf besteht aus vier Schritten in fester Reihenfolge:
+Ein Lauf besteht aus fünf Schritten in fester Reihenfolge:
 1. Kontoumsätze und Kontostand von der Bank abrufen (bank/service.py), falls eingerichtet
 2. Kurse und Wechselkurse aktualisieren (market/service.py)
 3. neue Dividenden verbuchen (braucht aktuelle Wechselkurse)
-4. tägliche KI-Insights erzeugen (braucht aktuelle Kurse und kennt so auch die neuen Umsätze)
+4. Termine holen: Quartalszahlen, Ex-Dividende, Zinsentscheide (events/service.py)
+5. tägliche KI-Insights erzeugen (braucht aktuelle Kurse und kennt so auch die neuen Umsätze)
 
 Gestartet wird der Lauf auf zwei Wegen, die sich nicht in die Quere kommen:
 - vom Scheduler im Server, abends um 22:30 Uhr deutscher Zeit
@@ -28,6 +29,8 @@ from apscheduler.schedulers.background import BackgroundScheduler
 
 from fintrack.analyst.service import analyse_all_users
 from fintrack.bank.service import sync_all_users as sync_banks
+from fintrack.contracts.terms import today_berlin
+from fintrack.events.service import refresh_all as refresh_events
 
 from fintrack.extensions import get_openai_client
 from fintrack.insights.service import generate_insights_for_all_users
@@ -68,6 +71,12 @@ def check_dividends(flask_app):
         return {'dividends': 'geprüft'}
 
 
+def refresh_calendar(flask_app):
+    """Nächste Quartalszahlen, Ex-Dividenden-Tage und Zinsentscheide holen."""
+    with flask_app.app_context():
+        return refresh_events(today_berlin())
+
+
 def generate_daily_insights(flask_app):
     """Den täglichen KI-Insight für alle Nutzer erzeugen (höchstens einen pro Tag)."""
     with flask_app.app_context():
@@ -91,7 +100,7 @@ def run_daily_jobs(flask_app):
     """Alle Schritte nacheinander. Ein Fehler in einem Schritt stoppt die folgenden nicht."""
     result = {}
     for name, job in (('bank', sync_bank_accounts), ('prices', update_prices), ('dividends', check_dividends),
-                      ('insights', generate_daily_insights)):
+                      ('calendar', refresh_calendar), ('insights', generate_daily_insights)):
         try:
             result[name] = job(flask_app)
         except Exception as error:
@@ -105,6 +114,7 @@ JOBS = {
     'bank': sync_bank_accounts,
     'prices': update_prices,
     'dividends': check_dividends,
+    'calendar': refresh_calendar,
     'insights': generate_daily_insights,
     'notify': send_notifications,
     'analyst': run_analyst,

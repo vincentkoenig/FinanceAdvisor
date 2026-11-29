@@ -7,6 +7,8 @@ push/notify.py - Welche Meldungen der Morgen-Lauf (jobs.py, 8:00 Uhr) verschickt
 - Sparziel erreicht: einmal je Ziel (auch wenn es durch die monatliche Rate voll wurde)
 - Bankabruf: Umsätze warten auf Prüfung (wie das Tages-Update), Freigabe der Bank läuft
   in 7 bzw. 1 Tag ab oder ist abgelaufen (wie die Kündigungsfristen)
+- Quartalszahlen: am Vortag (oder, falls der Lauf ausfiel, am Tag selbst) für Aktien aus
+  Depot und Watchlist, einmal je Termin
 
 Alle drei entstehen über Nacht (Datumswechsel, KI-Lauf um 22:30) und gehen deshalb
 nach der Ruhezeit (22-8 Uhr) mit dem Morgen-Lauf raus. Jede Meldung einzeln und nur einmal
@@ -157,6 +159,22 @@ def notify_goals(user_id, today):
     return sent
 
 
+def notify_earnings(user_id, today):
+    """Quartalszahlen morgen (oder heute, wenn die Meldung gestern nicht rausging); einmal je Wert und Termin."""
+    from fintrack.events.service import earnings_between
+    sent = 0
+    for asset, day in sorted(earnings_between(user_id, today, today + timedelta(days=1)), key=lambda item: item[1]):
+        key = f'earnings:{asset.id}:{day.isoformat()}'
+        if _already_sent(user_id, key):
+            continue
+        when = 'heute' if day == today else 'morgen'
+        sent += send_to_user(user_id, 'earnings', f'{asset.name}: Quartalszahlen {when}',
+                             f'{asset.name} legt {when} ({day.strftime("%d.%m.")}) Zahlen vor. Der Kurs schwankt dann oft stärker.',
+                             url='/app/', tag=f'earnings-{asset.id}')
+        _remember(user_id, key)
+    return sent
+
+
 def notify_all_users(today=None, now=None):
     """Morgen-Lauf für alle Nutzer mit mindestens einem angemeldeten Gerät."""
     if not vapid_keys():
@@ -164,11 +182,12 @@ def notify_all_users(today=None, now=None):
     today = today or today_berlin()
     now = now or datetime.now()
     user_ids = [row[0] for row in db.session.query(PushSubscription.user_id).distinct()]
-    summary = {'users': len(user_ids), 'deadlines': 0, 'savings_plan': 0, 'daily_update': 0, 'bank': 0, 'goals': 0}
+    summary = {'users': len(user_ids), 'deadlines': 0, 'savings_plan': 0, 'daily_update': 0, 'bank': 0, 'goals': 0, 'earnings': 0}
     for user_id in user_ids:
         summary['deadlines'] += notify_deadlines(user_id, today)
         summary['savings_plan'] += notify_savings_plans(user_id, now)
         summary['daily_update'] += notify_daily_update(user_id, now)
         summary['bank'] += notify_bank(user_id, today)
         summary['goals'] += notify_goals(user_id, today)
+        summary['earnings'] += notify_earnings(user_id, today)
     return summary

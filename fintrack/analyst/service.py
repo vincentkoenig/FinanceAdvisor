@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 from fintrack.analyst import fundamentals as fund
 from fintrack.analyst import indicators as ind
 from fintrack.contracts.terms import today_berlin
+from fintrack.events.service import next_earnings
 from fintrack.extensions import db
 from fintrack.insights import news
 from fintrack.market.service import price_history_in_eur
@@ -67,6 +68,8 @@ Wertpapier nach dem Ansatz "Trend + Rücksetzer" ein:
   Zuversicht: Ein Rücksetzer bei wachsendem Gewinn und vertretbarer Bewertung verdient mehr Zuversicht
   als einer bei schrumpfendem Gewinn, hoher Bewertung oder hoher Verschuldung. Der Analystenkonsens ist
   eine Meinung unter mehreren, nicht ausschlaggebend. Werte mit "unbekannt" fehlen: nicht schätzen.
+- Stehen Quartalszahlen in den nächsten 7 Tagen an, schwankt der Kurs um den Termin oft stark:
+  Bei Einstieg oder Nachkauf die Zuversicht eher senken und den Termin in der Begründung nennen.
 
 Antworte nur mit einer der erlaubten Stufen. Zuversicht "niedrig", wenn die Signale widersprüchlich
 sind oder Daten fehlen. Begründung: 2 bis 3 sachliche Sätze auf Deutsch, die sich auf die genannten
@@ -140,7 +143,16 @@ def _fmt(value, suffix=''):
     return 'unbekannt' if value is None else f'{value}{suffix}'
 
 
-def _prompt(asset, kind, weight, values, signals, articles, user, fundamentals=None):
+def _earnings_line(day, today):
+    """Zeile zum nächsten Zahlentermin, oder None, wenn keiner in den nächsten 30 Tagen bekannt ist."""
+    if not day or (day - today).days > 30:
+        return None
+    days = (day - today).days
+    when = 'heute' if days == 0 else 'morgen' if days == 1 else f'in {days} Tagen'
+    return f'Nächste Quartalszahlen: {day.strftime("%d.%m.%Y")} ({when})'
+
+
+def _prompt(asset, kind, weight, values, signals, articles, user, fundamentals=None, earnings=None):
     stances = POSITION_STANCES if kind == 'position' else WATCHLIST_STANCES
     trend = {'up': 'aufwärts', 'down': 'abwärts', 'sideways': 'seitwärts', None: 'unbekannt (zu wenig Historie)'}
     lines = [
@@ -165,6 +177,8 @@ def _prompt(asset, kind, weight, values, signals, articles, user, fundamentals=N
     ]
     if fundamentals:
         lines += fund.prompt_lines(fundamentals) + ['']
+    if earnings:
+        lines += [earnings, '']
     lines.append('Nachrichten der letzten Woche:' if articles else 'Keine Nachrichten der letzten Woche gefunden.')
     lines += [f'- {a["title"]}: {a["content"]}' for a in articles]
     return '\n'.join(lines)
@@ -196,7 +210,8 @@ def analyse_user(user, openai_client, today=None):
         signals = ind.classify(values)
         fundamentals = fund.collect(asset)
         try:
-            prompt = _prompt(asset, kind, weight, values, signals, _week_news(asset), user, fundamentals)
+            earnings = _earnings_line(next_earnings(asset.id, today), today)
+            prompt = _prompt(asset, kind, weight, values, signals, _week_news(asset), user, fundamentals, earnings)
             answer = _ask(openai_client, prompt, kind)
         except Exception as error:
             logger.exception('Einschätzung für %s fehlgeschlagen', asset.symbol)

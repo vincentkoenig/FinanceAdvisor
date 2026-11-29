@@ -178,6 +178,44 @@ def fetch_fundamentals(symbol):
     return values or None
 
 
+def fetch_calendar(symbol):
+    """
+    Nächste Termine eines Symbols laut Yahoo: {'earnings': date|None, 'ex_dividend': date|None,
+    'eps_estimate': float|None} (EPS in der Hauptwährung). Liefert ein Zeitfenster
+    (zwei Daten), zählt das erste. ETFs und Krypto haben keine Termine: dann alles None.
+    Der Ex-Dividenden-Tag kann auch der letzte, schon vergangene sein. Wirft keine Fehler.
+    """
+    empty = {'earnings': None, 'ex_dividend': None, 'eps_estimate': None}
+    try:
+        ticker = yf.Ticker(yahoo_symbol(symbol))
+        calendar = ticker.calendar or {}
+    except Exception as error:
+        logger.info('Keine Termine für %s: %s', symbol, error)
+        return empty
+    if not isinstance(calendar, dict):
+        return empty
+
+    def as_date(value):
+        if isinstance(value, (list, tuple)):
+            value = value[0] if value else None
+        if hasattr(value, 'date') and callable(value.date):  # datetime oder pandas.Timestamp
+            value = value.date()
+        return value if isinstance(value, date) else None
+
+    eps = calendar.get('Earnings Average')
+    if isinstance(eps, (int, float)) and eps == eps:
+        try:
+            _, factor = normalize_currency(ticker.fast_info.get('currency'))
+        except Exception:
+            factor = 1.0
+        eps = round(float(eps) * factor, 4)
+    else:
+        eps = None
+    return {'earnings': as_date(calendar.get('Earnings Date')),
+            'ex_dividend': as_date(calendar.get('Ex-Dividend Date')),
+            'eps_estimate': eps}
+
+
 def search_quotes(query, max_results=15):
     """
     Rohe Suchtreffer von yfinance für Name, Symbol oder ISIN, in der

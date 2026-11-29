@@ -3,6 +3,7 @@
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { BankConnection } from '../api/bank';
+import type { CalendarEvent } from '../api/events';
 import type { Goal } from '../api/goals';
 
 export const testUser = {
@@ -75,6 +76,7 @@ const initialData = () => ({
     connections: [] as BankConnection[], configuration_error: null as string | null,
   },
   goals: { goals: [] as Goal[], total: 0, cash_balance: 2500 as number | null, over_by: 0 },
+  calendar: { events: [] as CalendarEvent[], refreshing: false },
   priceChanges: [
     { key: 'price:contract:5:13.99', kind: 'contract' as const, id: 5, name: 'Netflix', interval: 'monthly' as const,
       old_amount: 12.99, new_amount: 13.99, since: '2026-09-15', charges: 2, yearly_difference: 12 },
@@ -288,6 +290,7 @@ export const handlers = [
   http.get('/api/v1/me/dividends', () => HttpResponse.json(data.dividends)),
   http.get('/api/v1/me/positions/:id/lots', () => HttpResponse.json({ current_price: 100, lots: data.lots })),
   http.get('/api/v1/me/goals', () => HttpResponse.json(data.goals)),
+  http.get('/api/v1/me/calendar', () => HttpResponse.json(data.calendar)),
   http.post('/api/v1/me/goals', async ({ request }) => {
     sent.goal = await request.json();
     const body = sent.goal as { name: string; target_amount: number; target_date: string | null; monthly_amount: number | null; start_amount: number | null };

@@ -154,6 +154,19 @@ class TestRun:
         assert summary == {'signals': 0, 'skipped': 3, 'errors': []}
         client.beta.chat.completions.parse.assert_not_called()
 
+    def test_upcoming_earnings_are_mentioned(self, user, depot):
+        from fintrack.models import AssetEvent
+        big, _, _ = depot
+        db.session.add(AssetEvent(asset_id=big.id, kind='earnings', date=SUNDAY + timedelta(days=3)))
+        db.session.commit()
+        client = model(('position', 'hold', 'mittel'), ('position', 'hold', 'mittel'), ('watchlist', 'wait', 'mittel'))
+
+        service.analyse_user(user, client, today=SUNDAY)
+
+        prompts = [c.kwargs['messages'][1]['content'] for c in client.beta.chat.completions.parse.call_args_list]
+        assert 'Nächste Quartalszahlen: 18.11.2026 (in 3 Tagen)' in prompts[0]
+        assert 'Quartalszahlen' not in prompts[1]
+
     def test_week_news_are_passed_on(self, user, depot, monkeypatch):
         from fintrack.insights import news
         monkeypatch.setenv('TAVILY_API_KEY', 'test')
