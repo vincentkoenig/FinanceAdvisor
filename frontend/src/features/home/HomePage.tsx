@@ -301,6 +301,7 @@ function DayBar({ pct }: { pct: number }) {
 
 // News zu den Depotpositionen unter dem Tages-Update: ein Satz pro Wert, darunter die Artikel.
 // Die Links sind oft Google-Weiterleitungen, deshalb steht die Schlagzeile da, nicht die Domain.
+// Berichten mehrere Quellen dieselbe Meldung, steht ihre Zahl daneben (wichtiger als Einzelmeldungen).
 function NewsList({ news }: { news: DepotNews[] }) {
   const { text } = useMoney();
   return (
@@ -310,6 +311,7 @@ function NewsList({ news }: { news: DepotNews[] }) {
         {news.map((item) => (
           <li key={item.asset_id}>
             <span className="strong">{item.name}</span>
+            {(item.coverage ?? 0) > 1 && <span className="pill pill-news">{item.coverage} Quellen</span>}
             <p>{text(item.summary)}</p>
             <ul className="news-sources" aria-label={`Quellen zu ${item.name}`}>
               {item.sources.map((source) => (
