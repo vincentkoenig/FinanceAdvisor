@@ -19,6 +19,9 @@ Probehandel mit Spielgeld (Phase 10.2, trading/paper.py):
 
 Screener (Phase 10.3, screener/service.py):
 - GET    /me/trading/screener?universe=        Kennzahlen aller Werte eines Markts aus dem nächtlichen Scan
+
+Strategien testen (Phase 10.4, trading/backtest.py):
+- POST   /me/trading/backtest                  Strategie an bis zu 10 Jahren Tageskursen, mit Kaufen-und-Halten
 """
 
 import json
@@ -295,3 +298,39 @@ def screener_rows():
         screener.mark_attempt()
         refreshing = start_job(current_app._get_current_object(), 'screener')
     return jsonify({**screener.rows(universe), 'refreshing': refreshing}), 200
+
+
+# ─── Strategien testen ────────────────────────────────────────────────────────
+
+class BacktestInput(RequestModel):
+    symbol: str = Field(pattern=SYMBOL)
+    strategy: Literal['analyst', 'cross', 'rsi', 'breakout']
+    params: dict[str, float] = Field(default_factory=dict)
+    years: Literal[1, 3, 5, 10] = 5
+    fee_pct: float = Field(default=0.1, ge=0, le=2)
+
+
+@bp.route('/me/trading/backtest', methods=['POST'])
+@limiter.limit('30 per minute', key_func=current_user_key)
+def run_backtest():
+    from datetime import date, timedelta
+
+    from fintrack.trading import backtest
+
+    data = parse_body(BacktestInput)
+    today = date.today()
+    first_day = backtest.period_start(today, data.years)
+    try:
+        raw, currency = chart.fetch_daily(data.symbol, first_day - timedelta(days=backtest.WARMUP_DAYS))
+    except Exception as error:
+        raise ApiError(502, 'Kursdaten sind gerade nicht abrufbar. Bitte später noch einmal versuchen.') from error
+    rows = [(when, o, h, l, c) for when, o, h, l, c, _ in raw]
+    try:
+        result = backtest.run(rows, data.strategy, data.params, first_day=first_day, fee_pct=data.fee_pct)
+    except ValueError as error:
+        raise ApiError(404, f'Für {data.symbol} gibt es im gewählten Zeitraum zu wenige Kurse.') from error
+    shown = [r for r in raw if r[0] >= first_day]
+    result['symbol'], result['currency'], result['years'] = data.symbol, currency, data.years
+    result['candles'] = [{'time': when.isoformat(), 'open': o, 'high': h, 'low': l, 'close': c, 'volume': v}
+                         for when, o, h, l, c, v in shown]
+    return jsonify(result), 200

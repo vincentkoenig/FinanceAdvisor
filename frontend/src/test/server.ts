@@ -205,7 +205,7 @@ export let data = initialData();
 export const resetData = () => { data = initialData(); };
 
 // Letzte Anfragen mit Inhalt, damit Tests prüfen können, was gesendet wurde
-export const sent: { settings?: unknown; import?: unknown; buy?: unknown; sell?: unknown; plan?: unknown; asset?: unknown; booking?: unknown; chat?: unknown; contract?: unknown; cancel?: unknown; link?: unknown; bankImport?: unknown; mapping?: unknown; depotImport?: unknown; cryptoMapping?: unknown; payees?: unknown; category?: unknown; bookingChange?: unknown; categoryChange?: unknown; rule?: unknown; balance?: unknown; dismissed?: unknown; target?: unknown; bankConnect?: unknown; bankReview?: unknown; priceAccept?: unknown; priceDismiss?: unknown; goal?: unknown; goalEntry?: unknown; paperOrder?: unknown; paperReset?: unknown } = {};
+export const sent: { settings?: unknown; import?: unknown; buy?: unknown; sell?: unknown; plan?: unknown; asset?: unknown; booking?: unknown; chat?: unknown; contract?: unknown; cancel?: unknown; link?: unknown; bankImport?: unknown; mapping?: unknown; depotImport?: unknown; cryptoMapping?: unknown; payees?: unknown; category?: unknown; bookingChange?: unknown; categoryChange?: unknown; rule?: unknown; balance?: unknown; dismissed?: unknown; target?: unknown; bankConnect?: unknown; bankReview?: unknown; priceAccept?: unknown; priceDismiss?: unknown; goal?: unknown; goalEntry?: unknown; paperOrder?: unknown; paperReset?: unknown; backtest?: unknown } = {};
 
 // Angefragte Zeiträume des Kurs-Charts (Tests leeren die Liste selbst)
 export const chartRanges: string[] = [];
@@ -360,6 +360,21 @@ export const handlers = [
     return HttpResponse.json(drawing);
   }),
   http.get('/api/v1/me/trading/paper', () => HttpResponse.json(data.paper)),
+  http.post('/api/v1/me/trading/backtest', async ({ request }) => {
+    const body = await request.json() as { symbol: string; strategy: string; params: Record<string, number>; years: number; fee_pct: number };
+    sent.backtest = body;
+    if (body.symbol === 'LEER') return HttpResponse.json({ error: 'Für LEER gibt es im gewählten Zeitraum zu wenige Kurse.' }, { status: 404 });
+    const candles = data.tradingCandles;
+    return HttpResponse.json({
+      symbol: body.symbol, currency: 'EUR', years: body.years, strategy: body.strategy, params: body.params,
+      trades: [{ entry_date: '2026-10-05', entry_price: 105, exit_date: '2026-10-20', exit_price: 120, return_pct: 14.07, days: 15 }],
+      open_trade: null,
+      curve: candles.map((c, i) => ({ date: c.time, equity: 10000 + i * 20, buy_hold: 10000 + i * 30, invested: i > 4 && i < 20 })),
+      candles,
+      stats: { start: '2026-10-01', end: '2026-10-30', final_equity: 10580, return_pct: 5.8, buy_hold_return_pct: 8.7, max_drawdown_pct: -4.2,
+        buy_hold_max_drawdown_pct: -9.5, trades: 1, win_rate: 100, avg_trade_pct: 14.07, exposure_pct: 50 },
+    });
+  }),
   http.get('/api/v1/me/trading/screener', ({ request }) => {
     const universe = new URL(request.url).searchParams.get('universe') ?? 'dax';
     return HttpResponse.json({ universe, rows: universe === 'dax' ? data.screener : [], as_of: '2026-10-29', updated_at: '2026-10-29T23:40:00', refreshing: false });

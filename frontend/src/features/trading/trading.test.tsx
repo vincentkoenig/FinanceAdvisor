@@ -229,3 +229,70 @@ describe('Screener', () => {
     expect(await screen.findByText(/Der Screener sammelt gerade die Kurse/)).toBeInTheDocument();
   });
 });
+
+describe('Strategien testen', () => {
+  it('schickt Strategie, Werte und Zeitraum und vergleicht mit Kaufen und Halten', async () => {
+    const user = userEvent.setup();
+    renderApp('/trading?tab=backtest&symbol=SAP.DE');
+    await user.click(await screen.findByRole('radio', { name: /RSI-Rücksetzer/ }));
+    const low = screen.getByLabelText('Kauf unter RSI');
+    await user.clear(low);
+    await user.type(low, '25');
+    await user.click(screen.getByRole('button', { name: '10 Jahre' }));
+    await user.click(screen.getByRole('button', { name: 'Test starten' }));
+
+    expect(await screen.findByText('Kaufen und Halten lag 2,9 Prozentpunkte vor der Strategie.')).toBeInTheDocument();
+    expect(sent.backtest).toEqual({ symbol: 'SAP.DE', strategy: 'rsi', params: { low: 25, high: 70 }, years: 10, fee_pct: 0.1 });
+    const result = screen.getByRole('region', { name: /Ergebnis/ });
+    expect(result).toHaveTextContent('Größter Rückgang−4,2 %−9,5 %');
+    expect(result).toHaveTextContent('Aus 10.000 € wurden10.580 €10.870 €');
+    const chart = screen.getByRole('region', { name: 'Trades im Chart' });
+    expect(await within(chart).findByTestId('indicators')).toHaveTextContent('rsi');
+    expect(chart).toHaveTextContent('+14,1 %');
+  });
+
+  it('meldet fehlende Kurse', async () => {
+    const user = userEvent.setup();
+    renderApp('/trading?tab=backtest&symbol=LEER');
+    await user.click(await screen.findByRole('button', { name: 'Test starten' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('zu wenige Kurse');
+  });
+});
+
+describe('Replay', () => {
+  it('rechnet Kauf, Verkauf und Vergleich mit Gebühren', async () => {
+    const { newReplay, buyAll, sellAll, replayValue } = await import('./ReplayTab');
+    const candles = data.tradingCandles; // Schluss 101 bis 130
+    let state = newReplay(0);
+    state = buyAll(state, candles);
+    expect(state.quantity).toBeCloseTo(9999 / 101, 5);
+    state = { ...state, cursor: 9 };
+    state = sellAll(state, candles);
+    expect(state.cash).toBeCloseTo((9999 / 101) * 110 - 1, 2);
+    const value = replayValue(state, candles);
+    expect(value.returnPct).toBeCloseTo(((9999 / 101) * 110 - 1) / 100 - 100, 1);
+    expect(value.holdPct).toBeCloseTo(value.returnPct, 1);
+  });
+
+  it('spielt Kerze für Kerze und handelt mit Übungsgeld', async () => {
+    data.tradingCandles = Array.from({ length: 330 }, (_, i) => {
+      const day = new Date(Date.UTC(2025, 0, 1) + i * 86_400_000).toISOString().slice(0, 10);
+      return { time: day, open: 100 + i, high: 102 + i, low: 99 + i, close: 101 + i, volume: 1000 };
+    });
+    const user = userEvent.setup();
+    renderApp('/trading?tab=replay&symbol=SAP.DE');
+    await user.type(await screen.findByLabelText('oder ab'), '2025-10-01');
+    await user.click(screen.getByRole('button', { name: 'Starten' }));
+
+    const panel = await screen.findByRole('region', { name: /Replay:/ });
+    expect(panel).toHaveTextContent('1. Okt. 2025 · Kurs 374,00');
+    expect(await screen.findByTestId('count')).toHaveTextContent('261');
+    await user.click(within(panel).getByRole('button', { name: 'Kaufen' }));
+    await user.click(within(panel).getByRole('button', { name: 'Nächste Kerze' }));
+    await user.click(within(panel).getByRole('button', { name: 'Nächste Kerze' }));
+    expect(panel).toHaveTextContent('Kerze 3');
+    expect(screen.getByTestId('count')).toHaveTextContent('263');
+    await user.click(within(panel).getByRole('button', { name: 'Verkaufen' }));
+    expect(panel).toHaveTextContent('alles in Cash');
+  });
+});

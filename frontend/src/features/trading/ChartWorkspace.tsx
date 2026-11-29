@@ -158,7 +158,7 @@ export function ChartWorkspace({ symbol, onSymbol, extraLines, markers, aside }:
   );
 }
 
-function SymbolPicker({ symbol, onSymbol }: { symbol: string; onSymbol: Props['onSymbol'] }) {
+export function SymbolPicker({ symbol, onSymbol }: { symbol: string; onSymbol: Props['onSymbol'] }) {
   const [query, setQuery] = useState('');
   const search = useTradingSearch(query);
   const quick = [...recentSymbols(), ...QUICK.filter((q) => !recentSymbols().some((r) => r.symbol === q.symbol))].slice(0, 10);

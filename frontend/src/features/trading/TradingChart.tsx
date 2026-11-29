@@ -26,6 +26,8 @@ type Props = {
   label: string;
   onPick?: (point: DrawingPoint) => void;
   height?: number;
+  /** Ganzen Zeitraum zeigen statt der letzten 150 Kerzen (z. B. Backtest) */
+  fit?: boolean;
 };
 
 const number = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -53,7 +55,7 @@ const PANE_HEIGHT = 100;
 const NO_LINES: ExtraLine[] = [];
 const NO_MARKERS: ChartMarker[] = [];
 
-export function TradingChart({ viewKey, candles, indicators, drawings, pending, extraLines = NO_LINES, markers = NO_MARKERS, theme, label, onPick, height = 440 }: Props) {
+export function TradingChart({ viewKey, candles, indicators, drawings, pending, extraLines = NO_LINES, markers = NO_MARKERS, theme, label, onPick, height = 440, fit = false }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const pick = useRef(onPick);
   const ranges = useRef(new Map<string, LogicalRange>());
@@ -145,6 +147,7 @@ export function TradingChart({ viewKey, candles, indicators, drawings, pending, 
 
     const saved = ranges.current.get(viewKey);
     if (saved) chart.timeScale().setVisibleLogicalRange(saved);
+    else if (fit) chart.timeScale().fitContent();
     else chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, candles.length - 150), to: candles.length + 3 });
     const remember = (range: LogicalRange | null) => { if (range) ranges.current.set(viewKey, range); };
     chart.timeScale().subscribeVisibleLogicalRangeChange(remember);
@@ -154,7 +157,7 @@ export function TradingChart({ viewKey, candles, indicators, drawings, pending, 
       chart.unsubscribeClick(onClick);
       chart.remove();
     };
-  }, [viewKey, candles, indicators, drawings, pending, extraLines, markers, theme, height]);
+  }, [viewKey, candles, indicators, drawings, pending, extraLines, markers, theme, height, fit]);
 
   // Jeder Bereich unter dem Chart (RSI, MACD, ...) bekommt eigene Höhe, der Kursbereich bleibt gleich groß
   const panes = INDICATORS.filter((i) => !i.overlay && indicators.includes(i.id)).length;

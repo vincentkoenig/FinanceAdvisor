@@ -91,3 +91,19 @@ def candles(symbol, interval, today=None):
         'candles': [{'time': _time(when), 'open': o, 'high': h, 'low': l, 'close': c, 'volume': v}
                     for when, o, h, l, c, v in raw],
     }
+
+
+def fetch_daily(symbol, start):
+    """Tageskerzen ab start (für Backtests, bis gut 11 Jahre), fünf Minuten im Speicher."""
+    key = (symbol, 'backtest', start.isoformat())
+    now = time.monotonic()
+    with _lock:
+        hit = _cache.get(key)
+        if hit and now - hit[0] < 300:
+            return hit[1]
+    result = yahoo.fetch_ohlc(symbol, '1d', start)
+    with _lock:
+        if len(_cache) >= CACHE_SIZE:
+            _cache.pop(min(_cache, key=lambda k: _cache[k][0]))
+        _cache[key] = (now, result)
+    return result

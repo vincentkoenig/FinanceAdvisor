@@ -2,16 +2,24 @@
 // echtes Geld einzusetzen? Reiter: Chart (Arbeitsplatz mit Indikatoren und Zeichnungen) und weitere
 // Übungswerkzeuge. Das gewählte Symbol steht in der Adresse (?symbol=), damit Links und Push-Meldungen
 // direkt dorthin führen. Nichts hier berührt das echte Depot.
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { Skeleton } from '../../components/Loaded';
 import { ChartWorkspace } from './ChartWorkspace';
-import { PaperTab } from './PaperTab';
-import { ScreenerTab } from './ScreenerTab';
 import { rememberSymbol, recentSymbols } from './symbols';
 import './trading.css';
 
-type Tab = 'chart' | 'paper' | 'screener';
-const TABS: { id: Tab; label: string }[] = [{ id: 'chart', label: 'Chart' }, { id: 'paper', label: 'Probehandel' }, { id: 'screener', label: 'Screener' }];
+// Die übrigen Reiter laden erst beim Öffnen
+const PaperTab = lazy(() => import('./PaperTab').then((m) => ({ default: m.PaperTab })));
+const ScreenerTab = lazy(() => import('./ScreenerTab').then((m) => ({ default: m.ScreenerTab })));
+const BacktestTab = lazy(() => import('./BacktestTab').then((m) => ({ default: m.BacktestTab })));
+const ReplayTab = lazy(() => import('./ReplayTab').then((m) => ({ default: m.ReplayTab })));
+
+type Tab = 'chart' | 'paper' | 'screener' | 'backtest' | 'replay';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'chart', label: 'Chart' }, { id: 'paper', label: 'Probehandel' }, { id: 'screener', label: 'Screener' },
+  { id: 'backtest', label: 'Strategien' }, { id: 'replay', label: 'Replay' },
+];
 
 export const DEFAULT_SYMBOL = '^GDAXI';
 
@@ -44,9 +52,13 @@ export function TradingPage() {
         ))}
       </div>
       <div role="tabpanel" id="trading-panel" aria-labelledby={`trading-tab-${tab}`} className="tab-panel trading-panel">
-        {tab === 'chart' && <ChartWorkspace symbol={symbol} onSymbol={select} />}
-        {tab === 'paper' && <PaperTab symbol={symbol} onSymbol={select} />}
-        {tab === 'screener' && <ScreenerTab onOpen={(next, name) => { rememberSymbol(next, name); setParams((p) => { p.set('symbol', next); p.set('tab', 'chart'); return p; }); }} />}
+        <Suspense fallback={<Skeleton shape="figure" />}>
+          {tab === 'chart' && <ChartWorkspace symbol={symbol} onSymbol={select} />}
+          {tab === 'paper' && <PaperTab symbol={symbol} onSymbol={select} />}
+          {tab === 'backtest' && <BacktestTab symbol={symbol} onSymbol={select} />}
+          {tab === 'replay' && <ReplayTab symbol={symbol} onSymbol={select} />}
+          {tab === 'screener' && <ScreenerTab onOpen={(next, name) => { rememberSymbol(next, name); setParams((p) => { p.set('symbol', next); p.set('tab', 'chart'); return p; }); }} />}
+        </Suspense>
       </div>
     </>
   );
