@@ -6,11 +6,12 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { ChartWorkspace } from './ChartWorkspace';
 import { PaperTab } from './PaperTab';
+import { ScreenerTab } from './ScreenerTab';
 import { rememberSymbol, recentSymbols } from './symbols';
 import './trading.css';
 
-type Tab = 'chart' | 'paper';
-const TABS: { id: Tab; label: string }[] = [{ id: 'chart', label: 'Chart' }, { id: 'paper', label: 'Probehandel' }];
+type Tab = 'chart' | 'paper' | 'screener';
+const TABS: { id: Tab; label: string }[] = [{ id: 'chart', label: 'Chart' }, { id: 'paper', label: 'Probehandel' }, { id: 'screener', label: 'Screener' }];
 
 export const DEFAULT_SYMBOL = '^GDAXI';
 
@@ -45,6 +46,7 @@ export function TradingPage() {
       <div role="tabpanel" id="trading-panel" aria-labelledby={`trading-tab-${tab}`} className="tab-panel trading-panel">
         {tab === 'chart' && <ChartWorkspace symbol={symbol} onSymbol={select} />}
         {tab === 'paper' && <PaperTab symbol={symbol} onSymbol={select} />}
+        {tab === 'screener' && <ScreenerTab onOpen={(next, name) => { rememberSymbol(next, name); setParams((p) => { p.set('symbol', next); p.set('tab', 'chart'); return p; }); }} />}
       </div>
     </>
   );

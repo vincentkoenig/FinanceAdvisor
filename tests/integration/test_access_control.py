@@ -71,7 +71,8 @@ ME_READ_ROUTES = [r for r in PROTECTED_ROUTES
                   if r[1].startswith('/api/v1/me') and r[2] == 'GET' and '<' not in r[1]]
 # Pflicht-Parameter einzelner Routen (Kursdaten und Zeichnungen gibt es nur zu einem Symbol)
 QUERY = {'/api/v1/me/trading/chart': '?symbol=TEST', '/api/v1/me/trading/drawings': '?symbol=TEST',
-         '/api/v1/me/trading/search': '?query=test', '/api/v1/me/trading/paper/quote': '?symbol=TEST'}
+         '/api/v1/me/trading/search': '?query=test', '/api/v1/me/trading/paper/quote': '?symbol=TEST',
+         '/api/v1/me/trading/screener': '?universe=dax'}
 
 
 class TestAnonymousAccess:

@@ -178,3 +178,54 @@ describe('Probehandel', () => {
     await waitFor(() => expect(sent.paperReset).toEqual({ start_balance: 25000, fee: 1 }));
   });
 });
+
+describe('Screener', () => {
+  it('Ideen filtern und sortieren nachvollziehbar', async () => {
+    const { IDEAS, applyIdea } = await import('./screener');
+    const today = new Date(2026, 9, 30);
+    const names = (id: string) => applyIdea(data.screener, IDEAS.find((i) => i.id === id)!, today).map((r) => r.name);
+    expect(names('gainers')).toEqual(['Rheinmetall', 'SAP']);
+    expect(names('losers')).toEqual(['Bayer']);
+    expect(names('high')).toEqual(['Rheinmetall']);
+    expect(names('low')).toEqual(['Bayer']);
+    expect(names('oversold')).toEqual(['Bayer']);
+    expect(names('pullback')).toEqual(['SAP']);
+    expect(names('trend')).toEqual(['Rheinmetall', 'SAP']);
+    expect(names('death')).toEqual(['Bayer']);
+    expect(names('volume')).toEqual(['Rheinmetall']);
+    expect(names('earnings')).toEqual(['SAP']);
+  });
+
+  it('zeigt Treffer, sortiert per Spalte und öffnet den Chart', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 30, 10));
+    const user = userEvent.setup();
+    const { router } = renderApp('/trading?tab=screener');
+    const panel = await screen.findByRole('region', { name: 'Screener' });
+    expect(await within(panel).findByText('2 von 3 Werten · Kurse vom 29. Okt.')).toBeInTheDocument();
+    const names = () => within(panel).getAllByRole('row').slice(1).map((r) => r.querySelector('.strong')!.textContent);
+    expect(names()).toEqual(['Rheinmetall', 'SAP']);
+
+    await user.click(within(panel).getByRole('button', { name: 'RSI' }));
+    expect(names()).toEqual(['Rheinmetall', 'SAP']);
+    await user.click(within(panel).getByRole('button', { name: 'RSI ↓' }));
+    expect(names()).toEqual(['SAP', 'Rheinmetall']);
+
+    await user.click(within(panel).getByRole('button', { name: 'RSI unter 30' }));
+    expect(names()).toEqual(['Bayer']);
+    expect(panel).toHaveTextContent('Death Cross');
+
+    await user.click(within(panel).getByRole('button', { name: /^Bayer\s*BAYN\.DE$/ }));
+    await waitFor(() => expect(router.state.location.search).toContain('tab=chart'));
+    expect(router.state.location.search).toContain('symbol=BAYN.DE');
+    vi.useRealTimers();
+  });
+
+  it('sagt, wenn ein Markt noch gesammelt wird', async () => {
+    const user = userEvent.setup();
+    renderApp('/trading?tab=screener');
+    await screen.findByRole('region', { name: 'Screener' });
+    await user.click(screen.getByRole('button', { name: 'Krypto' }));
+    expect(await screen.findByText(/Der Screener sammelt gerade die Kurse/)).toBeInTheDocument();
+  });
+});

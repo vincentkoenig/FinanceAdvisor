@@ -16,6 +16,9 @@ Probehandel mit Spielgeld (Phase 10.2, trading/paper.py):
 - DELETE /me/trading/paper/orders/<id>         wartenden Auftrag streichen
 - PUT    /me/trading/paper/positions/<id>      Stop-Loss und Kursziel ändern
 - POST   /me/trading/paper/reset               Konto mit neuem Spielgeld neu starten
+
+Screener (Phase 10.3, screener/service.py):
+- GET    /me/trading/screener?universe=        Kennzahlen aller Werte eines Markts aus dem nächtlichen Scan
 """
 
 import json
@@ -271,3 +274,24 @@ def paper_reset():
     data = parse_body(ResetInput)
     paper.reset(current_user.id, data.start_balance, data.fee)
     return jsonify({'message': 'Spielgeld-Konto neu gestartet'}), 200
+
+
+# ─── Screener ─────────────────────────────────────────────────────────────────
+
+class ScreenerQuery(RequestModel):
+    universe: Literal['dax', 'mdax', 'sp500', 'ndx', 'crypto'] = 'dax'
+
+
+@bp.route('/me/trading/screener', methods=['GET'])
+def screener_rows():
+    from flask import current_app
+
+    from fintrack.screener import service as screener
+
+    universe = parse_query(ScreenerQuery).universe
+    refreshing = False
+    if screener.needs_refresh():
+        from fintrack.jobs import start_job
+        screener.mark_attempt()
+        refreshing = start_job(current_app._get_current_object(), 'screener')
+    return jsonify({**screener.rows(universe), 'refreshing': refreshing}), 200

@@ -537,6 +537,40 @@ class PaperTrade(db.Model):
     closed_at = db.Column(db.DateTime, default=db.func.now())
 
 
+class ScreenerRow(db.Model):
+    """
+    ScreenerRow Tabelle - Kennzahlen eines Werts aus dem nächtlichen Screener-Scan (screener/service.py),
+    eine Zeile je Markt und Symbol, für alle Nutzer gleich. universe: 'dax', 'mdax', 'sp500', 'ndx' oder
+    'crypto'. Kurse in der Handelswährung, Veränderungen in Prozent. cross: 'golden' oder 'death', wenn
+    sich 50- und 200-Tage-Linie in den letzten 10 Handelstagen gekreuzt haben. Abgeleitete Daten.
+    """
+    __table_args__ = (db.UniqueConstraint('universe', 'symbol'),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    universe = db.Column(db.String(10), nullable=False)
+    symbol = db.Column(db.String(40), nullable=False)
+    name = db.Column(db.String(120), nullable=False)
+    currency = db.Column(db.String(10))
+    price = db.Column(db.Float, nullable=False)
+    change_1d = db.Column(db.Float)
+    change_1m = db.Column(db.Float)
+    change_1y = db.Column(db.Float)
+    gap_pct = db.Column(db.Float)
+    high_52w = db.Column(db.Float)
+    low_52w = db.Column(db.Float)
+    from_high_pct = db.Column(db.Float)
+    from_low_pct = db.Column(db.Float)
+    rsi14 = db.Column(db.Float)
+    sma50 = db.Column(db.Float)
+    sma200 = db.Column(db.Float)
+    sma200_rising = db.Column(db.Boolean)
+    cross = db.Column(db.String(6))
+    rel_volume = db.Column(db.Float)
+    earnings_date = db.Column(db.Date)
+    as_of = db.Column(db.Date, nullable=False)
+    updated_at = db.Column(db.DateTime, default=db.func.now())
+
+
 # ─── ANALYST ──────────────────────────────────────────────────────────────────
 
 class AnalystSignal(db.Model):

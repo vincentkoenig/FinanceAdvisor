@@ -78,6 +78,13 @@ def refresh_calendar(flask_app):
         return refresh_events(today_berlin())
 
 
+def run_screener(flask_app):
+    """Screener-Scan über DAX, MDAX, S&P 500, Nasdaq 100 und Top-Krypto (screener/service.py)."""
+    from fintrack.screener.service import scan
+    with flask_app.app_context():
+        return scan(today_berlin())
+
+
 def generate_daily_insights(flask_app):
     """Den täglichen KI-Insight für alle Nutzer erzeugen (höchstens einen pro Tag)."""
     with flask_app.app_context():
@@ -116,6 +123,7 @@ JOBS = {
     'prices': update_prices,
     'dividends': check_dividends,
     'calendar': refresh_calendar,
+    'screener': run_screener,
     'insights': generate_daily_insights,
     'notify': send_notifications,
     'analyst': run_analyst,
@@ -159,6 +167,15 @@ def job_status():
     return dict(_status)
 
 
+def _screener_if_stale(flask_app):
+    """Zweiter Versuch, falls der Scan um 23:30 Uhr nicht starten konnte (täglicher Lauf noch aktiv)."""
+    from fintrack.screener.service import needs_refresh
+    with flask_app.app_context():
+        stale = needs_refresh()
+    if stale:
+        start_job(flask_app, 'screener')
+
+
 def start_scheduler(flask_app):
     """
     Startet den Scheduler: jeden Abend um 22:30 Uhr deutscher Zeit (nach
@@ -170,9 +187,12 @@ def start_scheduler(flask_app):
     scheduler.add_job(start_job, 'cron', hour=8, minute=0, args=[flask_app, 'notify'])
     # Eigene Sperre statt start_job: der Status des täglichen Laufs bleibt so lesbar
     scheduler.add_job(run_price_alerts, 'cron', hour='9-21', minute='0,30', args=[flask_app])
+    # Screener nach dem täglichen Lauf; läuft der noch, klappt es eine Stunde später
+    scheduler.add_job(start_job, 'cron', hour=23, minute=30, args=[flask_app, 'screener'])
+    scheduler.add_job(_screener_if_stale, 'cron', hour=0, minute=30, args=[flask_app])
     # Probehandel: wartende Aufträge, Stop-Loss und Kursziele alle 15 Minuten, auch nachts (Krypto)
     scheduler.add_job(run_paper_orders, 'cron', minute='*/15', args=[flask_app])
     # Wochenende: die Börsen sind zu, Grundlage sind die Schlusskurse vom Freitag
     scheduler.add_job(start_job, 'cron', day_of_week='sun', hour=18, minute=0, args=[flask_app, 'analyst'])
     scheduler.start()
-    print(f'Scheduler started - daily jobs 22:30, push 08:00, price alerts 9:00-21:30, analyst Sun 18:00, paper orders every 15 min {TIMEZONE}')
+    print(f'Scheduler started - daily jobs 22:30, push 08:00, price alerts 9:00-21:30, analyst Sun 18:00, paper orders every 15 min, screener 23:30 {TIMEZONE}')
