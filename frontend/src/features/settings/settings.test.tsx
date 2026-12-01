@@ -26,9 +26,13 @@ describe('Einstellungen', () => {
     renderApp('/settings');
     const user = userEvent.setup();
     const section = await screen.findByRole('region', { name: 'Kategorien' });
-    // Fixkosten sind vorgewählt: Hauptkategorien mit eingerückten Unterkategorien
+    // Fixkosten sind vorgewählt: Hauptkategorien, die Unterkategorien erst nach dem Aufklappen
     const list = () => within(section).getAllByRole('list')[0];
-    expect(await within(section).findByText('Sonstige Versicherungen')).toBeInTheDocument();
+    const toggle = await within(section).findByRole('button', { name: 'Versicherungen, 1 Unterkategorie' });
+    expect(within(section).queryByText('Sonstige Versicherungen')).not.toBeInTheDocument();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(within(section).getByText('Sonstige Versicherungen')).toBeInTheDocument();
     expect(list()).toHaveTextContent('Versicherungen');
     expect(list()).not.toHaveTextContent('Lebensmittel');
 
@@ -53,7 +57,8 @@ describe('Einstellungen', () => {
     renderApp('/settings');
     const user = userEvent.setup();
     const section = await screen.findByRole('region', { name: 'Kategorien' });
-    await user.click(await within(section).findByRole('button', { name: 'Versicherungen · Sonstige Versicherungen bearbeiten' }));
+    await user.click(await within(section).findByRole('button', { name: 'Versicherungen, 1 Unterkategorie' }));
+    await user.click(within(section).getByRole('button', { name: 'Versicherungen · Sonstige Versicherungen bearbeiten' }));
 
     const box = await screen.findByRole('dialog', { name: 'Kategorie bearbeiten' });
     // Ausgabe: nur Ausgaben-Hauptkategorien, mit Art
@@ -67,6 +72,7 @@ describe('Einstellungen', () => {
 
     expect(await screen.findByText('Lebensversicherung gespeichert')).toBeInTheDocument();
     expect(sent.categoryChange).toEqual({ name: 'Lebensversicherung', parent_id: 30 });
+    await user.click(await within(section).findByRole('button', { name: /^Wohnen, \d Unterkategorien$/ }));
     expect(await within(section).findByRole('button', { name: 'Wohnen · Lebensversicherung bearbeiten' })).toBeInTheDocument();
 
     // Hauptkategorie mit Unterkategorien: nur umbenennen
@@ -79,7 +85,12 @@ describe('Einstellungen', () => {
   it('zeigt Regeln für den Import, legt neue an und löscht sie', async () => {
     renderApp('/settings');
     const user = userEvent.setup();
-    const section = await screen.findByRole('region', { name: 'Regeln für den Import' });
+    const row = await screen.findByRole('region', { name: 'Regeln für den Import' });
+    // In den Einstellungen nur die Anzahl, die Liste steht im eigenen Fenster
+    expect(await within(row).findByText(/^\d+ eigene Regeln?$/)).toBeInTheDocument();
+    expect(within(row).queryByText('vodafone')).not.toBeInTheDocument();
+    await user.click(within(row).getByRole('button', { name: 'Regeln verwalten' }));
+    const section = await screen.findByRole('dialog', { name: 'Regeln für den Import' });
     expect(await within(section).findByText('vodafone')).toBeInTheDocument();
     expect(section).toHaveTextContent('→ Versicherungen · Sonstige Versicherungen');
 

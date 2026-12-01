@@ -51,11 +51,11 @@ export function mainCategory(categoryId: number | undefined, categories: Categor
   return own.parent_id === null ? own : categories.find((c) => c.id === own.parent_id) ?? own;
 }
 
-/** Ausgaben des Monats je Hauptkategorie, größte zuerst */
-export function expensesByCategory(bookings: Booking[], categories: Category[], month: Date) {
+/** Ausgaben (oder mit kind 'income' die Einnahmen) des Monats je Hauptkategorie, größte zuerst */
+export function byCategory(bookings: Booking[], categories: Category[], month: Date, kind: 'expense' | 'income' = 'expense') {
   const totals = new Map<string, number>();
   for (const b of bookings) {
-    if (b.category_type === 'income' || b.is_transfer || !counts(b, month)) continue;
+    if ((b.category_type === 'income') !== (kind === 'income') || b.is_transfer || !counts(b, month)) continue;
     const label = mainCategory(b.category_id, categories)?.name ?? b.category_name ?? 'Ohne Kategorie';
     totals.set(label, (totals.get(label) ?? 0) + b.amount);
   }
@@ -73,13 +73,6 @@ export function dayInMonth(booking: Booking, month: Date) {
 /** Neueste zuerst, wiederkehrende nach ihrem Tag im Monat */
 export function sortBookings(bookings: Booking[], month: Date) {
   return [...bookings].sort((a, b) => dayInMonth(b, month).localeCompare(dayInMonth(a, month)) || b.id - a.id);
-}
-
-/** Größte variable Ausgabe für den Satz unter dem Titel */
-export function largestVariable(bookings: Booking[], month: Date) {
-  return bookings
-    .filter((b) => b.category_type === 'variable_expense' && !b.is_transfer && counts(b, month))
-    .sort((a, b) => b.amount - a.amount)[0] ?? null;
 }
 
 /** Tage für den Tagesschnitt: im laufenden Monat bis heute, sonst der ganze Monat */

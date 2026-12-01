@@ -62,8 +62,10 @@ class Config:
     REMEMBER_COOKIE_DURATION = timedelta(days=30)
     PERMANENT_SESSION_LIFETIME = timedelta(days=30)
     # Nach so langer Zeit ohne Anfrage (App geschlossen oder im Hintergrund) ist man
-    # abgemeldet und meldet sich neu an - per Passwort oder Passkey (Face ID, Fingerabdruck)
+    # abgemeldet und meldet sich neu an - per Passwort oder Passkey (Face ID, Fingerabdruck).
+    # Auf dem Handy kurz, am Computer großzügiger (dort liegt das Gerät seltener herum).
     IDLE_TIMEOUT = timedelta(minutes=5)
+    IDLE_TIMEOUT_DESKTOP = timedelta(minutes=30)
 
     # Mindestlänge für neue Passwörter
     PASSWORD_MIN_LENGTH = 10

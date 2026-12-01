@@ -76,6 +76,8 @@ h2 { font-size: var(--fs-section); line-height: 24px; font-weight: 600; }
 .lead-label { color: var(--muted); font-size: 14px; font-weight: 400; }
 .lead-figure { font-family: var(--font-figure); font-size: var(--fs-lead); line-height: 50px; font-weight: 600; letter-spacing: -0.01em; margin-top: 4px; font-variant-numeric: tabular-nums; }
 .lead-sub { margin-top: 6px; color: var(--muted); }
+.lead-equation { margin-top: 6px; color: var(--text); }
+.kind-switch { margin-bottom: 12px; }
 .empty-line { padding: 10px 14px; border: 1px dashed var(--control); border-radius: 8px; color: var(--muted); }
 .grid { display: grid; gap: var(--gap); }
 .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -287,6 +289,11 @@ details.fold .fold-peek, details.fold .fold-chev { display: none; }
 .category-list ul { list-style: none; margin: 0; padding: 0 0 0 20px; }
 .category-item { display: flex; align-items: center; gap: 4px; min-height: 40px; box-shadow: inset 0 -1px 0 var(--rule); }
 .category-item > span { flex: 1; min-width: 0; }
+.rules-summary { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.category-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.category-toggle svg { flex: none; color: var(--muted); }
+.category-toggle .count { color: var(--faint); font-weight: 400; }
+.category-plain { padding-left: 22px; }
 
 /* ─── Rückmeldungen und Dialoge ─── */
 .toasts { position: fixed; z-index: 80; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }

@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-const hero = () => screen.findByRole('region', { name: /Übrig im/ });
+const hero = () => screen.findByRole('region', { name: /bisher|Bilanz/ });
 // Tabelle (Laptop) und Liste (Handy) stehen beide im DOM; die Tests lesen die Tabelle
 const table = () => within(screen.getByRole('region', { name: 'Buchungen' })).getByRole('table');
 
@@ -32,7 +32,7 @@ describe('Haushaltsbuch', () => {
     data.summary.cash_balance = null;
     data.summary.cumulative_balance = -20000;
     renderApp('/budget');
-    const panel = await screen.findByRole('region', { name: /^Übrig im/ });
+    const panel = await hero();
     await waitFor(() => expect(panel).toHaveTextContent('Kontostand noch nicht eingetragen'));
     expect(panel).not.toHaveTextContent('20.000');
   });
@@ -41,10 +41,12 @@ describe('Haushaltsbuch', () => {
     renderApp('/budget');
     const panel = await hero();
     await waitFor(() => expect(panel).toHaveTextContent('Kontostände1.745,10 €'));
-    expect(panel).toHaveTextContent('58 % der Einnahmen · Cash-Bestand insgesamt 2.000,00 €');
+    expect(panel).toHaveTextContent('Oktober bisher');
+    expect(panel).toHaveTextContent('Einnahmen 3.000,00 € − Ausgaben 1.254,90 €');
+    expect(panel).toHaveTextContent('Cash-Bestand insgesamt 2.000,00 €');
     // Der Sparplan wurde im Oktober ausgeführt (50 €) und kommt aus dem freien Rest
     expect(within(panel).getByRole('img', { name: 'Fixkosten 40 %, Variable Ausgaben 2 %, Investiert per Sparplan 2 %, Frei übrig 57 %' })).toBeInTheDocument();
-    expect(screen.getByText(/Größte variable Ausgabe im Oktober: Wocheneinkauf mit 54,90 €/)).toBeInTheDocument();
+    expect(screen.queryByText(/Größte variable Ausgabe/)).not.toBeInTheDocument();
   });
 
   it('listet Ausgaben je Hauptkategorie mit Tagesschnitt', async () => {
@@ -53,6 +55,16 @@ describe('Haushaltsbuch', () => {
     await waitFor(() => expect(panel).toHaveTextContent('Wohnen1.200,00 €Lebenshaltung54,90 €'));
     expect(panel).toHaveTextContent('Ausgaben gesamt1.254,90 €');
     expect(panel).toHaveTextContent('Im Schnitt pro Tag41,83 €');
+  });
+
+  it('schaltet auf Einnahmen nach Kategorie um', async () => {
+    renderApp('/budget');
+    const user = userEvent.setup();
+    const panel = await screen.findByRole('region', { name: 'Ausgaben nach Kategorie' });
+    await user.click(within(panel).getByRole('button', { name: 'Einnahmen' }));
+    expect(panel).toHaveAccessibleName('Einnahmen nach Kategorie');
+    await waitFor(() => expect(panel).toHaveTextContent('Einkommen3.000,00 €'));
+    expect(panel).toHaveTextContent('Einnahmen gesamt3.000,00 €');
   });
 
   it('listet die Buchungen des Monats, wiederkehrende an ihrem Tag', async () => {

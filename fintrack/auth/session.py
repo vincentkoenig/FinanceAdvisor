@@ -4,6 +4,7 @@ Cookie laden, nach 5 Minuten ohne Anfrage automatisch abmelden, nicht angemeldet
 Anfragen abweisen und Datensätze nur laden, wenn sie dem angemeldeten Nutzer gehören.
 """
 
+import re
 import time
 from functools import wraps
 from urllib.parse import urlparse
@@ -43,13 +44,26 @@ def start_session(user):
     """
     Meldet den Nutzer an und speichert ein neues session_token, falls er noch keins
     hat. Bewusst ohne "Angemeldet bleiben"-Cookie: Die Anmeldung endet, wenn der
-    Browser geschlossen wird oder 5 Minuten lang keine Anfrage kam (expire_idle_session).
+    Browser geschlossen wird oder eine Weile keine Anfrage kam (expire_idle_session, idle_timeout).
     """
     if not user.session_token:
         user.rotate_session_token()
     db.session.commit()
     login_user(user, remember=False)
     session[LAST_SEEN_KEY] = int(time.time())
+
+
+PHONE_AGENT = re.compile(r'Mobi|Android|iPhone|iPad', re.IGNORECASE)
+
+
+def idle_timeout():
+    """
+    Zeit ohne Anfrage bis zur Abmeldung: auf Handy und Tablet IDLE_TIMEOUT (5 Minuten),
+    am Computer IDLE_TIMEOUT_DESKTOP (30 Minuten). Erkannt am User-Agent des Browsers.
+    """
+    if PHONE_AGENT.search(request.headers.get('User-Agent', '')):
+        return current_app.config['IDLE_TIMEOUT']
+    return current_app.config['IDLE_TIMEOUT_DESKTOP']
 
 
 def expire_idle_session():
@@ -64,7 +78,7 @@ def expire_idle_session():
         return None
     now = int(time.time())
     last_seen = session.get(LAST_SEEN_KEY)
-    timeout = current_app.config['IDLE_TIMEOUT'].total_seconds()
+    timeout = idle_timeout().total_seconds()
     if not isinstance(last_seen, int) or now - last_seen > timeout:
         logout_user()
         session.pop(LAST_SEEN_KEY, None)

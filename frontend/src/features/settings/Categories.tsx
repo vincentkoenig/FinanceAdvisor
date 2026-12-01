@@ -1,5 +1,6 @@
 // Kategorien des Haushaltsbuchs verwalten: je Art (Einnahmen, Fixkosten, variable Ausgaben) die
 // Hauptkategorien mit ihren Unterkategorien, neue anlegen, umbenennen oder verschieben und leere löschen.
+// Die Unterkategorien sind eingeklappt und erscheinen erst nach einem Klick auf die Hauptkategorie.
 import { useState, type FormEvent } from 'react';
 import { type Category, useAddCategory, useCategories, useDeleteCategory, useUpdateCategory } from '../../api/budget';
 import type { CategoryType } from '../../api/overview';
@@ -25,6 +26,12 @@ export function CategoriesSection() {
   const [error, setError] = useState('');
   const [removing, setRemoving] = useState<Category | null>(null);
   const [editing, setEditing] = useState<Category | null>(null);
+  const [expanded, setExpanded] = useState<Set<number>>(new Set());
+  const toggle = (id: number) => setExpanded((now) => {
+    const next = new Set(now);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
 
   const all = categories.data ?? [];
   const mains = all.filter((c) => c.type === type && c.parent_id === null).sort(byName);
@@ -48,6 +55,8 @@ export function CategoriesSection() {
       onSuccess: () => {
         const main = mains.find((m) => m.id === parentId);
         notify(main ? `${main.name} · ${name.trim()} angelegt` : `${name.trim()} angelegt`);
+        // Die neue Unterkategorie gleich zeigen
+        if (parentId !== null) setExpanded((now) => new Set(now).add(parentId));
         setName('');
       },
       onError: (failure) => setError(failure.message),
@@ -64,34 +73,47 @@ export function CategoriesSection() {
 
       {categories.isSuccess && mains.length === 0 && <p className="empty-line">Noch keine Kategorien dieser Art.</p>}
       <ul className="category-list">
-        {mains.map((main) => (
-          <li key={main.id}>
-            <div className="category-item strong">
-              <span className="trunc">{main.name}</span>
-              <button className="icon-btn" onClick={() => setEditing(main)} aria-label={`${main.name} bearbeiten`} title="Bearbeiten">
-                <Icon name="edit" size={16} />
-              </button>
-              <button className="icon-btn" onClick={() => setRemoving(main)} aria-label={`${main.name} löschen`} title="Löschen">
-                <Icon name="trash" size={16} />
-              </button>
-            </div>
-            {subsOf(main).length > 0 && (
-              <ul>
-                {subsOf(main).map((sub) => (
-                  <li className="category-item" key={sub.id}>
-                    <span className="trunc">{sub.name}</span>
-                    <button className="icon-btn" onClick={() => setEditing(sub)} aria-label={`${main.name} · ${sub.name} bearbeiten`} title="Bearbeiten">
-                      <Icon name="edit" size={16} />
+        {mains.map((main) => {
+          const subs = subsOf(main);
+          const open = expanded.has(main.id);
+          return (
+            <li key={main.id}>
+              <div className="category-item strong">
+                {subs.length > 0
+                  ? (
+                    <button type="button" className="category-toggle" aria-expanded={open} onClick={() => toggle(main.id)}
+                      aria-label={`${main.name}, ${subs.length === 1 ? '1 Unterkategorie' : `${subs.length} Unterkategorien`}`}>
+                      <Icon name={open ? 'down' : 'right'} size={16} />
+                      <span className="trunc">{main.name}</span>
+                      <span className="count">{subs.length}</span>
                     </button>
-                    <button className="icon-btn" onClick={() => setRemoving(sub)} aria-label={`${main.name} · ${sub.name} löschen`} title="Löschen">
-                      <Icon name="trash" size={16} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ))}
+                  )
+                  : <span className="trunc category-plain">{main.name}</span>}
+                <button className="icon-btn" onClick={() => setEditing(main)} aria-label={`${main.name} bearbeiten`} title="Bearbeiten">
+                  <Icon name="edit" size={16} />
+                </button>
+                <button className="icon-btn" onClick={() => setRemoving(main)} aria-label={`${main.name} löschen`} title="Löschen">
+                  <Icon name="trash" size={16} />
+                </button>
+              </div>
+              {open && subs.length > 0 && (
+                <ul>
+                  {subs.map((sub) => (
+                    <li className="category-item" key={sub.id}>
+                      <span className="trunc">{sub.name}</span>
+                      <button className="icon-btn" onClick={() => setEditing(sub)} aria-label={`${main.name} · ${sub.name} bearbeiten`} title="Bearbeiten">
+                        <Icon name="edit" size={16} />
+                      </button>
+                      <button className="icon-btn" onClick={() => setRemoving(sub)} aria-label={`${main.name} · ${sub.name} löschen`} title="Löschen">
+                        <Icon name="trash" size={16} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
       </ul>
 
       <form className="form-grid" onSubmit={submit} noValidate>

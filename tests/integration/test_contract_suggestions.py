@@ -43,6 +43,18 @@ def suggestions(client):
 
 class TestDetection:
 
+    def test_savings_plans_are_not_contracts(self, account):
+        """Ein Sparplan an den Broker ist Sparen, kein Vertrag - auch wenn er monatlich gleich abgeht"""
+        client, user, cats = account
+        saving = Category(user_id=user.id, name='Sonstiges', type='fixed_expense')
+        db.session.add(saving)
+        db.session.commit()
+        months = (date(2026, 7, 2), date(2026, 8, 2), date(2026, 9, 2), date(2026, 10, 2))
+        imported(user, saving, 'Trade Republic Bank GmbH', 150.0, *months)
+        imported(user, saving, 'Netflix International', 13.99, *months)
+
+        assert [s['name'] for s in suggestions(client)] == ['Netflix International']
+
     def test_monthly_and_yearly_debits_are_suggested(self, account):
         client, user, cats = account
         imported(user, cats['insurance'], 'Beispiel Versicherung AG', 34.38,

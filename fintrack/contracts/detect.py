@@ -8,6 +8,7 @@ erst, wenn der Nutzer ihn bestätigt. Gespeichert wird nur, welche Vorschläge d
 Nutzer ausgeblendet hat (ContractSuggestionDismissal).
 """
 
+import re
 from collections import defaultdict
 from statistics import median
 
@@ -33,6 +34,18 @@ KIND_WORDS = [
     ('fitness', ('fitness', 'sport')),
     ('loan', ('kredit', 'leasing', 'darlehen')),
 ]
+
+# Regelmäßige Überweisungen an Broker oder aufs Depot sind Sparen, kein Vertrag: Sie lassen sich
+# jederzeit ändern oder aussetzen und gehören nicht zu den Fixkosten.
+SAVING_PATTERN = re.compile(
+    r'trade ?republic|scalable|smartbroker|justtrade|flatex|finanzen\.net zero'
+    r'|\b(etf|sparplan\w*|depot\w*|wertpapier\w*|geldanlage|invest\w*|sparen)\b'
+)
+
+
+def _is_saving(*texts):
+    return bool(SAVING_PATTERN.search(' '.join(t or '' for t in texts).lower()))
+
 
 def _norm(text):
     return ' '.join((text or '').lower().split())
@@ -117,8 +130,12 @@ def contract_suggestions(user_id):
     for booking in Transaction.query.filter(Transaction.user_id == user_id, Transaction.import_hash.isnot(None),
                                             Transaction.is_recurring.is_(False)).all():
         category = categories.get(booking.category_id)
-        if category is not None and category.type != 'income' and not category.is_transfer:
-            groups[_norm(booking.description)[:200]].append(booking)
+        if category is None or category.type == 'income' or category.is_transfer:
+            continue
+        parent = categories.get(category.parent_id)
+        if _is_saving(booking.description, category.name, parent.name if parent else ''):
+            continue
+        groups[_norm(booking.description)[:200]].append(booking)
     for bookings in groups.values():
         bookings.sort(key=lambda b: b.date)
 

@@ -134,7 +134,10 @@ describe('Automatisch abmelden', () => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
   });
 
-  it('meldet nach 5 Minuten im Hintergrund ab', async () => {
+  const phone = () => vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148');
+
+  it('meldet am Handy nach 5 Minuten im Hintergrund ab', async () => {
+    phone();
     session.loggedIn = true;
     const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
     const { router } = renderApp('/');
@@ -150,6 +153,7 @@ describe('Automatisch abmelden', () => {
   });
 
   it('bleibt angemeldet nach kurzem Wechsel in eine andere App', async () => {
+    phone();
     session.loggedIn = true;
     const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
     renderApp('/');
@@ -161,5 +165,22 @@ describe('Automatisch abmelden', () => {
 
     expect(screen.getByRole('heading', { name: 'Übersicht' })).toBeInTheDocument();
     expect(session.loggedIn).toBe(true);
+  });
+
+  it('lässt am Computer 30 Minuten Zeit', async () => {
+    session.loggedIn = true;
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    renderApp('/');
+    expect(await screen.findByRole('heading', { name: 'Übersicht' })).toBeInTheDocument();
+
+    setVisibility('hidden');
+    now.mockReturnValue(1_000_000 + 29 * 60_000);
+    setVisibility('visible');
+    expect(screen.getByRole('heading', { name: 'Übersicht' })).toBeInTheDocument();
+
+    setVisibility('hidden');
+    now.mockReturnValue(1_000_000 + 60 * 60_000);
+    setVisibility('visible');
+    expect(await screen.findByRole('heading', { name: 'Anmelden' })).toBeInTheDocument();
   });
 });

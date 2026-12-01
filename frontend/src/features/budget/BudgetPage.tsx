@@ -1,5 +1,6 @@
 // Haushaltsbuch. Frage der Seite: Wie viel bleibt diesen Monat übrig?
-// Oben "Übrig im Monat" als Leitfläche mit dem Monatsfluss, daneben die Ausgaben nach Kategorie,
+// Oben die Bilanz des Monats (Einnahmen − Ausgaben = übrig) mit dem Monatsfluss, daneben Ausgaben oder
+// Einnahmen nach Kategorie (umschaltbar),
 // darunter alle Buchungen des Monats. Mit den Pfeilen geht es in andere Monate.
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -19,7 +20,7 @@ import { BalancesDialog } from './BalancesDialog';
 import { GoalsSection } from './Goals';
 import { AddBookingDialog, DeleteBookingDialog, EditBookingDialog } from './dialogs';
 import {
-  asSummary, counts, dayInMonth, daysForAverage, expensesByCategory, largestVariable, mainCategory, monthStart, monthTotals, sortBookings,
+  asSummary, byCategory, counts, dayInMonth, daysForAverage, mainCategory, monthStart, monthTotals, sortBookings,
 } from './model';
 import '../../components/table.css';
 
@@ -43,9 +44,9 @@ export function BudgetPage() {
   const bank = useBank();
   const waiting = bank.data?.review_count ?? 0;
   const [open, setOpen] = useState<Open>(null);
+  const [kind, setKind] = useState<'expense' | 'income'>('expense');
 
   const totals = bookings.data ? monthTotals(bookings.data, month) : null;
-  const top = bookings.data ? largestVariable(bookings.data, month) : null;
   // Neue Buchungen im laufenden Monat auf heute, sonst auf den Ersten des gezeigten Monats
   const defaultDate = current ? isoDay(today) : isoDay(month);
 
@@ -62,11 +63,6 @@ export function BudgetPage() {
       <div className="title-row">
         <div className="text">
           <h1>Haushaltsbuch</h1>
-          <p className="sub">
-            {top
-              ? <>Größte variable Ausgabe im {monthOnly(month)}: {top.description || top.category_name} mit {eur(top.amount)}</>
-              : bookings.isSuccess && <>Im {monthOnly(month)} noch keine variablen Ausgaben</>}
-          </p>
         </div>
         <div className="actions">
           {switcher}
@@ -87,15 +83,20 @@ export function BudgetPage() {
       <div className="grid grid-3">
         <section className="panel hero span-2" aria-labelledby="h-left">
           <div className="hero-bar">
-            <h2 className="lead-label" id="h-left">Übrig im {monthOnly(month)}</h2>
+            <h2 className="lead-label" id="h-left">{current ? `${monthOnly(month)} bisher` : `Bilanz ${monthLabel(month)}`}</h2>
             <button className="btn btn-sm" onClick={() => setOpen({ type: 'balances' })}><Icon name="wallet" size={16} />Kontostände</button>
           </div>
           <Loaded queries={[bookings]} shape="figure">
             {() => (
               <>
                 <div className={`lead-figure${totals!.left < 0 ? ' neg' : ''}`}><CountUp value={totals!.left} format={eur} /></div>
+                <p className="lead-equation num">
+                  Einnahmen {eur(totals!.income)} − Ausgaben {eur(totals!.fixed + totals!.variable)}
+                </p>
+                {current && totals!.income === 0 && totals!.left < 0 && (
+                  <p className="lead-sub">Für {monthOnly(month)} sind noch keine Einnahmen gebucht, darum steht hier ein Minus.</p>
+                )}
                 <p className="lead-sub num">
-                  {totals!.income > 0 && <>{Math.round((totals!.left / totals!.income) * 100)} % der Einnahmen · </>}
                   {!summary.data ? 'Cash-Bestand lädt …'
                     : summary.data.cash_balance === null ? 'Kontostand noch nicht eingetragen'
                       : <>Cash-Bestand insgesamt {eur(summary.data.cash_balance)}</>}
@@ -110,11 +111,15 @@ export function BudgetPage() {
         </section>
 
         <section className="panel" aria-labelledby="h-cat">
-          <div className="panel-head"><h2 id="h-cat">Ausgaben nach Kategorie</h2></div>
+          <div className="panel-head"><h2 id="h-cat">{kind === 'expense' ? 'Ausgaben' : 'Einnahmen'} nach Kategorie</h2></div>
+          <div className="segmented kind-switch" role="group" aria-label="Ausgaben oder Einnahmen">
+            <button type="button" aria-pressed={kind === 'expense'} onClick={() => setKind('expense')}>Ausgaben</button>
+            <button type="button" aria-pressed={kind === 'income'} onClick={() => setKind('income')}>Einnahmen</button>
+          </div>
           <Loaded queries={[bookings, categories]}>
             {() => {
-              const rows = expensesByCategory(bookings.data!, categories.data!, month);
-              if (rows.length === 0) return <p className="empty-line">Keine Ausgaben im {monthOnly(month)}.</p>;
+              const rows = byCategory(bookings.data!, categories.data!, month, kind);
+              if (rows.length === 0) return <p className="empty-line">Keine {kind === 'expense' ? 'Ausgaben' : 'Einnahmen'} im {monthOnly(month)}.</p>;
               const spent = totals!.fixed + totals!.variable;
               const max = rows[0].value;
               return (
@@ -124,12 +129,18 @@ export function BudgetPage() {
                       <li key={r.label}>
                         <span className="trunc">{r.label}</span>
                         <span className="strong">{eur(r.value)}</span>
-                        <span className="bar" style={{ width: `${(r.value / max) * 100}%`, background: i === 0 ? 'var(--accent)' : 'var(--chart-muted)' }} />
+                        <span className="bar" style={{ width: `${(r.value / max) * 100}%`, background: i === 0 ? (kind === 'income' ? 'var(--positive)' : 'var(--accent)') : 'var(--chart-muted)' }} />
                       </li>
                     ))}
                   </ol>
-                  <div className="row total-row"><span className="grow">Ausgaben gesamt</span><span className="end strong">{eur(spent)}</span></div>
-                  <div className="row"><span className="grow muted">Im Schnitt pro Tag</span><span className="end">{eur(spent / daysForAverage(month, today))}</span></div>
+                  {kind === 'expense'
+                    ? (
+                      <>
+                        <div className="row total-row"><span className="grow">Ausgaben gesamt</span><span className="end strong">{eur(spent)}</span></div>
+                        <div className="row"><span className="grow muted">Im Schnitt pro Tag</span><span className="end">{eur(spent / daysForAverage(month, today))}</span></div>
+                      </>
+                    )
+                    : <div className="row total-row"><span className="grow">Einnahmen gesamt</span><span className="end strong">{eur(totals!.income)}</span></div>}
                 </>
               );
             }}
