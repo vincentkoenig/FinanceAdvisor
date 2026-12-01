@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Category } from '../../api/budget';
 import type { Booking } from '../../api/overview';
 import {
-  counts, dayInMonth, daysForAverage, expensesByCategory, largestVariable, mainCategory, monthStart, monthTotals, sortBookings,
+  counts, dayInMonth, daysForAverage, byCategory, mainCategory, monthStart, monthTotals, sortBookings,
 } from './model';
 
 const OCT = new Date(2026, 9, 1, 12);
@@ -58,7 +58,7 @@ describe('Kategorien', () => {
   });
 
   it('fasst Ausgaben je Hauptkategorie zusammen, größte zuerst, ohne Einnahmen', () => {
-    const rows = expensesByCategory([
+    const rows = byCategory([
       booking({ amount: 40, category_id: 2 }),
       booking({ amount: 25, category_id: 2 }),
       booking({ amount: 90, category_id: 5 }),
@@ -70,6 +70,16 @@ describe('Kategorien', () => {
       { label: 'Lebenshaltung', value: 65 },
       { label: 'Ohne Kategorie', value: 7 },
     ]);
+  });
+
+  it('fasst mit kind income nur die Einnahmen zusammen', () => {
+    const rows = byCategory([
+      booking({ amount: 40, category_id: 2 }),
+      booking({ amount: 3000, category_id: 1, category_type: 'income' }),
+      booking({ amount: 120, category_id: 1, category_type: 'income' }),
+    ], categories, OCT, 'income');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].value).toBe(3120);
   });
 });
 
@@ -90,10 +100,6 @@ describe('Buchungsliste', () => {
     expect(list.map((b) => b.id)).toEqual([3, 2, 1]);
   });
 
-  it('nennt die größte variable Ausgabe', () => {
-    expect(largestVariable([booking({ id: 1, amount: 20 }), booking({ id: 2, amount: 60 }), booking({ id: 3, amount: 900, category_type: 'fixed_expense' })], OCT)?.id).toBe(2);
-    expect(largestVariable([], OCT)).toBeNull();
-  });
 });
 
 describe('Umbuchungen', () => {
@@ -111,9 +117,8 @@ describe('Umbuchungen', () => {
     expect(totals).toEqual({ income: 0, fixed: 0, variable: 40, left: -40 });
   });
 
-  it('stehen nicht bei den größten Ausgaben', () => {
+  it('stehen nicht bei den Ausgaben je Kategorie', () => {
     const list = [row({ amount: 900, is_transfer: true, category_type: 'variable_expense' }), row({ id: 2, amount: 40, category_type: 'variable_expense', category_name: 'Essen' })];
-    expect(largestVariable(list, month)?.id).toBe(2);
-    expect(expensesByCategory(list, [], month)).toEqual([{ label: 'Essen', value: 40 }]);
+    expect(byCategory(list, [], month)).toEqual([{ label: 'Essen', value: 40 }]);
   });
 });

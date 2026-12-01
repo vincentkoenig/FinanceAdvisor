@@ -1,14 +1,46 @@
 // Regeln für den Kontoimport: "steht X im Empfänger oder Verwendungszweck, dann Kategorie Y".
-// Liste mit Suche, neue anlegen, einzelne löschen. Bekannte Händler (Tankstellen, Supermärkte, ...)
-// kennt FinTrack von selbst und stehen hier nicht.
+// In den Einstellungen und auf der Import-Seite nur eine Zeile mit der Anzahl; die Liste mit Suche,
+// Anlegen und Löschen öffnet sich in einem eigenen Fenster. Bekannte Händler (Tankstellen,
+// Supermärkte, ...) kennt FinTrack von selbst und stehen hier nicht.
 import { useState, type FormEvent } from 'react';
+import { Dialog } from '../../components/Dialog';
 import { useCategories } from '../../api/budget';
 import { useAddRule, useDeleteRule, useRules } from '../../api/rules';
 import { Icon } from '../../components/Icon';
 import { useToast } from '../../components/Toast';
 import { categoryOptions } from '../budget/importModel';
 
+/** Kompakte Zeile: Anzahl der Regeln und ein Knopf, der die Verwaltung öffnet */
 export function RulesSection() {
+  const rules = useRules();
+  const [open, setOpen] = useState(false);
+  const count = rules.data?.length ?? 0;
+  return (
+    <>
+      <div className="rules-summary">
+        <span className="grow">
+          {!rules.isSuccess ? 'Regeln laden …' : count === 0 ? 'Noch keine eigenen Regeln' : count === 1 ? '1 eigene Regel' : `${count} eigene Regeln`}
+        </span>
+        <RulesButton onClick={() => setOpen(true)} />
+      </div>
+      {open && <RulesDialog onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+export function RulesButton({ onClick, small = false }: { onClick: () => void; small?: boolean }) {
+  return <button type="button" className={`btn${small ? ' btn-sm' : ''}`} onClick={onClick}><Icon name="edit" size={16} />Regeln verwalten</button>;
+}
+
+export function RulesDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <Dialog title="Regeln für den Import" onClose={onClose}>
+      <RulesManager />
+    </Dialog>
+  );
+}
+
+function RulesManager() {
   const rules = useRules();
   const categories = useCategories();
   const add = useAddRule();

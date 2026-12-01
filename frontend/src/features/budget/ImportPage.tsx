@@ -18,6 +18,7 @@ import { useToast } from '../../components/Toast';
 import { dayShort, parseDay } from '../../lib/format';
 import { useMoney } from '../../lib/privacy';
 import { takeSharedFile } from '../../lib/sharedFile';
+import { RulesButton, RulesDialog } from '../settings/Rules';
 import {
   MAPPING_FIELDS, type Choice, type Group, type GroupFilter, type Proposal, applySuggestions, assignCategory, assignRest, assignToPayees,
   categoryOptions, groupRows, initialChoices, payeesWithoutCategory, proposalsFrom, setGroupCategory, setGroupSelected, toBankReview, toCommit,
@@ -40,6 +41,7 @@ export function ImportPage() {
   const bankMode = search.get('source') === 'bank';
   const bankReview = useBankReview(bankMode);
   const commitReview = useCommitBankReview();
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [inputKey, setInputKey] = useState(0);
   const [columns, setColumns] = useState<string[] | null>(null);
@@ -180,8 +182,10 @@ export function ImportPage() {
         </div>
         <div className="actions">
           <Link to="/budget" className="btn"><Icon name="left" size={16} />Haushaltsbuch</Link>
+          <RulesButton onClick={() => setRulesOpen(true)} />
         </div>
       </div>
+      {rulesOpen && <RulesDialog onClose={() => setRulesOpen(false)} />}
 
       {bankMode && bankReview.isPending && <section className="panel"><p className="muted">Lädt …</p></section>}
       {bankMode && bankReview.isError && <section className="panel"><p className="err" role="alert">{bankReview.error.message}</p></section>}

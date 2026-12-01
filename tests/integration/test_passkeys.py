@@ -232,6 +232,10 @@ class TestLogin:
         assert passkey_login(app.test_client(), device).status_code == 401
 
 
+PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
+DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36'
+
+
 class TestIdleTimeout:
 
     @pytest.fixture
@@ -241,16 +245,27 @@ class TestIdleTimeout:
         mocker.patch('fintrack.auth.session.time.time', side_effect=lambda: now['t'])
         return now
 
-    def test_logged_out_after_five_idle_minutes(self, make_user, login_client, clock):
+    def test_phone_logged_out_after_five_idle_minutes(self, make_user, login_client, clock):
         make_user('a@test.com')
         client = login_client('a@test.com')
+        phone = {'User-Agent': PHONE}
 
         clock['t'] += 5 * 60 + 1
 
-        assert client.get('/api/v1/me').status_code == 401
+        assert client.get('/api/v1/me', headers=phone).status_code == 401
         # Auch danach bleibt man abgemeldet
         clock['t'] += 1
-        assert client.get('/api/v1/me').status_code == 401
+        assert client.get('/api/v1/me', headers=phone).status_code == 401
+
+    def test_computer_has_thirty_minutes(self, make_user, login_client, clock):
+        make_user('a@test.com')
+        client = login_client('a@test.com')
+
+        clock['t'] += 29 * 60
+        assert client.get('/api/v1/me', headers={'User-Agent': DESKTOP}).status_code == 200
+
+        clock['t'] += 30 * 60 + 1
+        assert client.get('/api/v1/me', headers={'User-Agent': DESKTOP}).status_code == 401
 
     def test_each_request_counts_as_activity(self, make_user, login_client, clock):
         make_user('a@test.com')
@@ -285,7 +300,7 @@ class TestIdleTimeout:
         device = SoftAuthenticator()
         client = login_client('a@test.com')
         register(client, device)
-        clock['t'] += 10 * 60
+        clock['t'] += 31 * 60
         assert client.get('/api/v1/me').status_code == 401
 
         assert passkey_login(client, device).status_code == 200
