@@ -83,6 +83,7 @@ def export_user_data(user):
             "monthly_budget": user.monthly_budget,
             "investment_horizon": user.investment_horizon,
             "tax_joint": user.tax_joint,
+            "income_from_day": user.income_from_day,
         },
         "categories": [
             {"ref": category_ref[c.id], "name": c.name, "type": c.type,
@@ -222,6 +223,7 @@ def import_user_data(user, data):
     user.monthly_budget = profile.monthly_budget
     user.investment_horizon = profile.investment_horizon
     user.tax_joint = profile.tax_joint
+    user.income_from_day = profile.income_from_day
 
     # Kategorien in zwei Durchgängen: erst Haupt-, dann Unterkategorien
     category_ids = {}

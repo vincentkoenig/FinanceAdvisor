@@ -71,6 +71,11 @@ class BalanceCreate(RequestModel):
         return value
 
 
+class BudgetSettings(RequestModel):
+    # Pflichtfeld, damit ein leerer Aufruf nichts abschaltet; bis 28, damit es den Tag jeden Monat gibt
+    income_from_day: Optional[int] = Field(ge=15, le=28)
+
+
 class MonthQuery(RequestModel):
     # Optionaler Monatsfilter im Format JJJJ-MM, z.B. 2026-10
     month: Optional[str] = Field(default=None, pattern=r'^\d{4}-(0[1-9]|1[0-2])$')

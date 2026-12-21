@@ -53,6 +53,9 @@ class User(UserMixin, db.Model):
     session_token = db.Column(db.String)
     # Gemeinsam veranlagt (verheiratet): Sparerpauschbetrag 2.000 € statt 1.000 €
     tax_joint = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    # Einnahmen ab diesem Tag zählen im Haushaltsbuch zum nächsten Monat (Gehalt am Monatsende);
+    # leer = jede Einnahme zählt in ihrem Kalendermonat
+    income_from_day = db.Column(db.Integer, default=25, server_default='25')
 
     def get_id(self):
         """

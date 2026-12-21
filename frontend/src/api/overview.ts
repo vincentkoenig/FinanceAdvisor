@@ -24,6 +24,8 @@ export type BudgetSummary = {
   cash_as_of: string | null;
   /** Letzte einmalige Buchung: bis hierhin sind Umsätze im Cash-Bestand */
   last_booking: string | null;
+  /** Einnahmen ab diesem Tag zählen zum nächsten Monat; null = nach Kalendermonat */
+  income_from_day?: number | null;
   current_month_balance: number;
   current_month_income: number;
   current_month_fixed: number;
@@ -59,6 +61,8 @@ export type Booking = {
   category_type: CategoryType | null;
   /** Umbuchung zwischen eigenen Konten: zählt nicht als Einnahme oder Ausgabe */
   is_transfer?: boolean;
+  /** Echter Tag einer Einnahme vom Ende des Vormonats, die zum abgefragten Monat zählt */
+  carried_from?: string | null;
 };
 
 export type Trade = {

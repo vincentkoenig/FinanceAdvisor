@@ -159,7 +159,7 @@ describe('Übersicht', () => {
     data.trades = [];
     data.insight = { content: null };
     data.wealth = [];
-    data.summary = { cumulative_balance: 0, cash_balance: null, cash_as_of: null, last_booking: null, current_month_balance: 0, current_month_income: 0, current_month_fixed: 0, current_month_variable: 0 };
+    data.summary = { income_from_day: 25, cumulative_balance: 0, cash_balance: null, cash_as_of: null, last_booking: null, current_month_balance: 0, current_month_income: 0, current_month_fixed: 0, current_month_variable: 0 };
     renderApp('/');
     const hero = await section('Gesamtvermögen');
     await waitFor(() => expect(hero).toHaveTextContent('Kontostand eintragen0,00 €'));

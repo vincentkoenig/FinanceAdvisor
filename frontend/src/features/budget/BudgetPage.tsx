@@ -17,18 +17,20 @@ import { useMoney } from '../../lib/privacy';
 import { monthFlow, signedAmount } from '../home/model';
 import { PriceChanges } from '../contracts/PriceChanges';
 import { BalancesDialog } from './BalancesDialog';
+import { MonthRuleDialog } from './MonthRuleDialog';
 import { GoalsSection } from './Goals';
 import { AddBookingDialog, DeleteBookingDialog, EditBookingDialog } from './dialogs';
 import {
   asSummary, byCategory, counts, dayInMonth, daysForAverage, mainCategory, monthStart, monthTotals, sortBookings,
 } from './model';
 import '../../components/table.css';
+import './budget.css';
 
 const monthLabel = (month: Date) => month.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
 const monthOnly = (month: Date) => month.toLocaleDateString('de-DE', { month: 'long' });
 const dayMonth = (iso: string) => parseDay(iso).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
 
-type Open = { type: 'add' } | { type: 'balances' } | { type: 'edit'; booking: Booking } | { type: 'delete'; booking: Booking } | null;
+type Open = { type: 'add' } | { type: 'rule' } | { type: 'balances' } | { type: 'edit'; booking: Booking } | { type: 'delete'; booking: Booking } | null;
 
 export function BudgetPage() {
   const { eur } = useMoney();
@@ -101,6 +103,14 @@ export function BudgetPage() {
                     : summary.data.cash_balance === null ? 'Kontostand noch nicht eingetragen'
                       : <>Cash-Bestand insgesamt {eur(summary.data.cash_balance)}</>}
                 </p>
+                {summary.data?.income_from_day !== undefined && (
+                  <p className="lead-sub">
+                    {summary.data.income_from_day
+                      ? <>Einnahmen ab dem {summary.data.income_from_day}. zählen zum nächsten Monat · </>
+                      : <>Einnahmen zählen in ihrem Kalendermonat · </>}
+                    <button type="button" className="link lead-link" onClick={() => setOpen({ type: 'rule' })}>Ändern</button>
+                  </p>
+                )}
                 <div className="hero-flow">
                   {/* Sparpläne kennen nur ihre letzte Ausführung, darum zählen sie nur im laufenden Monat */}
                   <MonthFlow flow={monthFlow(asSummary(totals!, 0), current ? plans.data ?? [] : [], month)} />
@@ -168,6 +178,7 @@ export function BudgetPage() {
       </section>
 
       {open?.type === 'balances' && <BalancesDialog onClose={() => setOpen(null)} />}
+      {open?.type === 'rule' && <MonthRuleDialog value={summary.data?.income_from_day ?? null} onClose={() => setOpen(null)} />}
       {open?.type === 'add' && <AddBookingDialog defaultDate={defaultDate} onClose={() => setOpen(null)} />}
       {open?.type === 'edit' && <EditBookingDialog booking={open.booking} onClose={() => setOpen(null)} />}
       {open?.type === 'delete' && <DeleteBookingDialog booking={open.booking} onClose={() => setOpen(null)} />}
@@ -225,6 +236,7 @@ function Bookings({ bookings, month, categories, onEdit, onDelete }: BookingsPro
                     <span className="trunc" title={name(b)}>{name(b)}</span>
                     {b.is_recurring && <span className="pill pill-inline">{paused(b) ? 'pausiert' : 'monatlich'}</span>}
                     {b.is_transfer && <span className="pill pill-inline">Umbuchung</span>}
+                    {b.carried_from && <span className="pill pill-inline">zählt für {monthOnly(month)}</span>}
                   </span>
                   <span className="sub-line trunc">{where(b)}</span>
                 </td>
@@ -241,7 +253,7 @@ function Bookings({ bookings, month, categories, onEdit, onDelete }: BookingsPro
             <div className="grow">
               <span className="trunc">{name(b)}</span>
               <span className="sub-line">
-                {[dayShort(dayInMonth(b, month)), mainCategory(b.category_id, categories)?.name ?? b.category_name, b.is_recurring ? (paused(b) ? 'pausiert' : 'monatlich') : null, b.is_transfer ? 'Umbuchung' : null]
+                {[dayShort(dayInMonth(b, month)), (b.category_type === 'income' ? null : mainCategory(b.category_id, categories)?.name) ?? b.category_name, b.is_recurring ? (paused(b) ? 'pausiert' : 'monatlich') : null, b.is_transfer ? 'Umbuchung' : null, b.carried_from ? `zählt für ${monthOnly(month)}` : null]
                   .filter(Boolean).join(' · ')}
               </span>
             </div>
