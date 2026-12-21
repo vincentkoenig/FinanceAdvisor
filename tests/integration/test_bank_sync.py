@@ -199,6 +199,34 @@ class TestSync:
         assert not counts.get('booked') and BankTransaction.query.count() == 1
         assert Transaction.query.filter(Transaction.import_hash.isnot(None)).count() == 1
 
+    def test_rewrapped_text_is_the_same_booking(self, app, user, api):
+        """Die Bank bricht denselben Text am nächsten Tag anders um oder schneidet ihn später ab."""
+        connect(user, synced_until=date(2026, 11, 1))
+        connection = BankConnection.query.one()
+        first = 'Vodafone GmbH Rechnung Novem ber 2026 KUNDENREFERENZ 00aa11bb22cc 33dd44 MANDAT SREFERENZ 611'
+        later = 'Vodafone GmbH . Rechnung November 2026 KUNDENREFERENZ 00aa11bb22cc33dd44 MANDATSREFERENZ 61102acd'
+        api.transactions_by_account['acc-1'] = [raw('2026-11-18', -39.99, purpose=first)]
+        service.sync_connection(connection)
+        api.transactions_by_account['acc-1'] = [raw('2026-11-18', -39.99, purpose=later)]
+        service.sync_connection(connection)
+
+        assert BankTransaction.query.count() == 1
+        assert Transaction.query.filter_by(amount=39.99).count() == 1
+
+    def test_real_twins_and_other_references_are_kept(self, app, user, api):
+        """Zwei gleiche Käufe und zwei Verträge mit gleichem Betrag bleiben getrennte Buchungen."""
+        connect(user, synced_until=date(2026, 11, 1))
+        connection = BankConnection.query.one()
+        policy = 'Vodafone GmbH Vielen Dank fuer Ihre Zahlung Vertrag '
+        api.transactions_by_account['acc-1'] = [
+            raw('2026-11-18', -3.2, purpose='Vodafone Shop'), raw('2026-11-18', -36, purpose=policy + '1000001')]
+        service.sync_connection(connection)
+        api.transactions_by_account['acc-1'] += [
+            raw('2026-11-18', -3.2, purpose='Vodafone Shop'), raw('2026-11-18', -36, purpose=policy + '2000002')]
+        service.sync_connection(connection)
+
+        assert BankTransaction.query.count() == 4
+
     def test_first_sync_starts_at_last_file_import_and_skips_lookalikes(self, app, user, api):
         db.session.add(Transaction(user_id=user.id, category_id=user.cats['food'], amount=12.5,
                                    description='Bäcker', date=datetime(2026, 11, 10), import_hash='aus-csv'))
