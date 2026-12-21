@@ -6,7 +6,9 @@ Ablauf eines Abrufs je Konto:
    importierten Buchung, damit sich nichts mit früheren CSV-/PDF-Importen überschneidet),
    nur gebuchte (BOOK), vorgemerkte (PDNG) kommen beim nächsten Abruf als gebucht
 2. Jeder Umsatz bekommt einen festen Schlüssel (ext_key). Schon bekannte werden übersprungen,
-   so schaden überlappende Zeiträume nicht
+   so schaden überlappende Zeiträume nicht. Die Bank liefert denselben Umsatz am nächsten Tag
+   oft mit anderen Umbrüchen im Text und damit anderem Schlüssel; darum zählt zusätzlich, ob
+   es für Tag und Betrag schon einen Umsatz mit gleichem Text ohne Leer- und Satzzeichen gibt
 3. Neue Umsätze laufen durch dieselbe Prüfung wie der Datei-Import (bank_service.build_preview):
    - schon importiert (gleicher Fingerabdruck oder gleicher Tag und Betrag wie ein früher
      importierter Umsatz)            -> 'duplicate', nichts passiert
@@ -19,6 +21,7 @@ Ablauf eines Abrufs je Konto:
 
 import hashlib
 import logging
+import re
 import secrets
 from collections import Counter
 from dataclasses import dataclass
@@ -259,15 +262,57 @@ def _imported_lookalikes(user_id, rows):
     return found
 
 
-def process_rows(user_id, rows):
-    """Neue Umsätze einordnen und speichern (siehe Modul-Doku). Gibt die Anzahl je Ergebnis zurück."""
-    known = {k for (k,) in db.session.query(BankTransaction.ext_key).filter(
-        BankTransaction.user_id == user_id, BankTransaction.ext_key.in_([r.ext_key for r in rows] or [''])).all()}
+# So viele Zeichen müssen mindestens übereinstimmen, wenn einer der Texte abgeschnitten ist
+MIN_SHARED_TEXT = 40
+
+
+def _bare(row):
+    """Text eines Umsatzes ohne Leer- und Satzzeichen, unabhängig von den Umbrüchen der Bank."""
+    return re.sub(r'[\W_]+', '', f'{row.counterparty}{row.purpose}'.lower())
+
+
+def _same_text(a, b):
+    """Gleicher Text, oder der eine ist nur früher abgeschnitten als der andere."""
+    short, long = sorted((a, b), key=len)
+    return short == long or (len(short) >= MIN_SHARED_TEXT and long.startswith(short))
+
+
+def _unknown_rows(user_id, rows):
+    """
+    Umsätze, die noch nie abgerufen wurden. Jeder gespeicherte Umsatz deckt höchstens einen
+    abgerufenen ab: Zwei gleiche Käufe am selben Tag bleiben zwei.
+    """
+    if not rows:
+        return []
+    stored = BankTransaction.query.filter(
+        BankTransaction.user_id == user_id,
+        db.or_(BankTransaction.date.in_({r.day for r in rows}),
+               BankTransaction.ext_key.in_([r.ext_key for r in rows]))).all()
+    known = {b.ext_key for b in stored}
+    fetched = {r.ext_key for r in rows}
+    # Was über den Schlüssel wiedererkannt wird, steht für den Textvergleich nicht mehr bereit
+    candidates = {}
+    for b in stored:
+        if b.ext_key not in fetched:
+            candidates.setdefault((b.date, round(b.amount, 2)), []).append(_bare(b))
     fresh, keys = [], set()
     for row in rows:
-        if row.ext_key not in known and row.ext_key not in keys:
-            keys.add(row.ext_key)
-            fresh.append(row)
+        if row.ext_key in known or row.ext_key in keys:
+            continue
+        keys.add(row.ext_key)
+        options = candidates.get((row.day, round(row.amount, 2)), [])
+        text = _bare(row)
+        match = next((o for o in options if _same_text(o, text)), None)
+        if match is not None:
+            options.remove(match)
+            continue
+        fresh.append(row)
+    return fresh
+
+
+def process_rows(user_id, rows):
+    """Neue Umsätze einordnen und speichern (siehe Modul-Doku). Gibt die Anzahl je Ergebnis zurück."""
+    fresh = _unknown_rows(user_id, rows)
     counts = Counter()
     if not fresh:
         return counts
