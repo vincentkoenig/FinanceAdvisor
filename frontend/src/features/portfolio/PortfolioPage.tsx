@@ -88,6 +88,7 @@ export function PortfolioPage() {
   const dividends = useDividends();
   const watchlist = useWatchlist();
   const plans = useSavingsPlans();
+  const foundPlans = usePlanSuggestions().data?.length ?? 0;
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
   const [range, setRange] = useState<Range>('1M');
@@ -123,7 +124,8 @@ export function PortfolioPage() {
   const gap = depotStats && benchStats ? depotStats.total - benchStats.total : null;
   const counts: Record<Tab, number | undefined> = {
     positions: positions.data?.length, watchlist: watchlist.data?.length, trades: trades.data?.length,
-    plans: plans.data?.length, dividends: dividends.data?.length, gains: undefined,
+    // Erkannte zählen mit, sonst übersieht man sie hinter einer 0
+    plans: plans.data && plans.data.length + foundPlans, dividends: dividends.data?.length, gains: undefined,
   };
   // Ein Sparplan geht auf ein Asset aus dem Depot oder der Watchlist
   const planAssets: PlanAsset[] = [...(positions.data ?? []), ...(watchlist.data ?? [])]
