@@ -56,7 +56,7 @@ export function ContractDialog({ contract, prefill, onClose, onCancelContract, o
   const start = contract ?? { category: kind, ...TYPICAL_TERMS[kind], ...prefill };
   const [name, setName] = useState(contract?.name ?? prefill?.name ?? '');
   const [category, setCategory] = useState<ContractCategory>(start.category);
-  const [provider, setProvider] = useState(contract?.provider ?? '');
+  const [provider, setProvider] = useState(contract?.provider ?? prefill?.provider ?? '');
   const [number, setNumber] = useState(contract?.contract_number ?? '');
   const initialAmount = contract?.amount ?? prefill?.amount;
   const [amount, setAmount] = useState(initialAmount ? initialAmount.toFixed(2).replace('.', ',') : '');
@@ -147,9 +147,9 @@ export function ContractDialog({ contract, prefill, onClose, onCancelContract, o
   return (
     <Dialog title={contract ? contract.name : 'Vertrag hinzufügen'} onClose={onClose} busy={busy}>
       <form className="dialog-form" onSubmit={submit} noValidate>
-        <Field id="contract-name" label="Name" error={errors.name}>
+        <Field id="contract-name" label="Name" error={errors.name} hint="Frei wählbar, so findest du den Vertrag wieder">
           <input className="input" id="contract-name" placeholder="z. B. Haftpflicht" maxLength={80} value={name}
-            onChange={(e) => setName(e.target.value)} {...describe('contract-name', errors.name)} />
+            onChange={(e) => setName(e.target.value)} {...describe('contract-name', errors.name, true)} />
         </Field>
         <div className="form-grid">
           <Field id="contract-category" label="Art">

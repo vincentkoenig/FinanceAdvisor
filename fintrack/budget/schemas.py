@@ -4,9 +4,9 @@ Haushaltsbuch.
 """
 
 from datetime import date
-from typing import Literal, Optional
+from typing import Annotated, List, Literal, Optional
 
-from pydantic import Field, PositiveFloat, PositiveInt, field_validator, model_validator
+from pydantic import Field, StringConstraints, PositiveFloat, PositiveInt, field_validator, model_validator
 
 from fintrack.api import RequestModel
 
@@ -74,6 +74,22 @@ class BalanceCreate(RequestModel):
 class BudgetSettings(RequestModel):
     # Pflichtfeld, damit ein leerer Aufruf nichts abschaltet; bis 28, damit es den Tag jeden Monat gibt
     income_from_day: Optional[int] = Field(ge=15, le=28)
+
+
+PayeeKey = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+class PayeeEntry(RequestModel):
+    key: PayeeKey
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+
+
+class PayeeNames(RequestModel):
+    names: List[PayeeEntry] = Field(min_length=1, max_length=300)
+
+
+class PayeeKeys(RequestModel):
+    keys: List[PayeeKey] = Field(min_length=1, max_length=80)
 
 
 class MonthQuery(RequestModel):

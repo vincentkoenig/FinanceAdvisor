@@ -53,7 +53,7 @@ class TestDetection:
         imported(user, saving, 'Trade Republic Bank GmbH', 150.0, *months)
         imported(user, saving, 'Netflix International', 13.99, *months)
 
-        assert [s['name'] for s in suggestions(client)] == ['Netflix International']
+        assert [s['name'] for s in suggestions(client)] == ['Netflix']
 
     def test_monthly_and_yearly_debits_are_suggested(self, account):
         client, user, cats = account
@@ -65,7 +65,7 @@ class TestDetection:
 
         assert [(s['name'], s['interval'], s['amount'], s['count'], s['kind']) for s in result] == [
             ('Hausrat Muster', 'yearly', 89.0, 2, 'insurance'),
-            ('Beispiel Versicherung AG', 'monthly', 34.38, 4, 'insurance'),
+            ('Beispiel Versicherung', 'monthly', 34.38, 4, 'insurance'),
         ]
         assert result[1]['first_date'] == '2026-07-01' and result[1]['category_name'] == 'Versicherungen'
 
@@ -103,6 +103,14 @@ class TestDetection:
         assert suggestions(client) == []
 
 
+    def test_ended_contract_is_marked(self, account):
+        client, user, cats = account
+        imported(user, cats['insurance'], 'Altvertrag', 10.0, *(date(2026, m, 1) for m in range(1, 6)))
+        imported(user, cats['insurance'], 'Laufend', 12.0, *(date(2026, m, 1) for m in range(5, 11)))
+
+        assert [(s['name'], s['ended']) for s in suggestions(client)] == [('Laufend', False), ('Altvertrag', True)]
+
+
 class TestMerging:
     """Ein Vertrag, dessen Empfängername sich bei der Bank geändert hat, wird nur einmal vorgeschlagen."""
 
@@ -115,8 +123,8 @@ class TestMerging:
 
         [found] = suggestions(client)
         assert found['name'] == 'Allianz Hausrat'
-        assert found['aliases'] == ['ALLIANZ VERSICHERUNGS-AG']
-        assert found['keys'] == ['allianz hausrat', 'allianz versicherungs-ag']
+        assert found['aliases'] == ['Allianz']
+        assert found['keys'] == ['allianz hausrat', 'allianz']
         assert (found['count'], found['first_date'], found['interval']) == (6, '2026-04-01', 'monthly')
 
     def test_different_amounts_stay_separate(self, account):

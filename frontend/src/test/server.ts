@@ -158,7 +158,8 @@ const initialData = () => ({
     contract({ id: 54, name: 'Streaming', category: 'subscription', amount: 13.99, interval: 'monthly', start_date: '2022-05-03', renewal_months: 1, notice_value: 0, notice_unit: 'days', cancel_by: '2026-11-02', cancel_effective: '2026-11-02', next_term_end: '2026-11-02', days_to_cancel: 3 }),
     contract({ id: 53, name: 'Fitnessstudio', category: 'fitness', amount: 29.9, interval: 'monthly', start_date: '2025-01-01', renewal_months: 1, notice_value: 1, status: 'cancelled', cancelled_at: '2026-10-01', end_date: '2026-12-31', ends_on: '2026-12-31' }),
   ] as Contract[],
-  contractSuggestions: [] as { key: string; keys?: string[]; aliases?: string[]; name: string; amount: number; interval: string; first_date: string; last_date: string; count: number; category_id: number; category_name: string; kind: string }[],
+  contractSuggestions: [] as { key: string; keys?: string[]; aliases?: string[]; name: string; amount: number; interval: string; first_date: string; last_date: string; count: number; category_id: number; category_name: string; kind: string; ended?: boolean }[],
+  payees: [] as { key: string; name: string; original: string; count: number; last_date: string }[],
   insight: { content: 'Dein Depot hat diese Woche 1,4 % zugelegt.', created_at: '2026-10-30 07:00' } as { content: string | null; created_at?: string; news?: unknown[] },
 });
 
@@ -264,6 +265,17 @@ export const handlers = [
   http.get('/api/v1/me/transactions', ({ request }) => {
     const month = new URL(request.url).searchParams.get('month');
     return HttpResponse.json(month ? data.transactions.filter((t) => inMonth(t, month)) : data.transactions);
+  }),
+  http.get('/api/v1/me/payees/review', () => HttpResponse.json(data.payees)),
+  http.put('/api/v1/me/payees', async ({ request }) => {
+    const body = (await request.json()) as { names: { key: string; name: string }[] };
+    sent.payees = body;
+    data.payees = data.payees.filter((p) => !body.names.some((n) => n.key === p.key));
+    return HttpResponse.json({ message: 'Namen gespeichert', saved: body.names.length });
+  }),
+  http.post('/api/v1/me/payees/suggest', async ({ request }) => {
+    const body = (await request.json()) as { keys: string[] };
+    return HttpResponse.json({ suggestions: body.keys.map((key) => ({ key, name: 'Musterladen' })) });
   }),
   http.get('/api/v1/me/categories', () => HttpResponse.json(data.categories)),
   http.post('/api/v1/me/categories', async ({ request }) => {

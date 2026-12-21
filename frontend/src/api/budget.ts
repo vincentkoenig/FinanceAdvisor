@@ -36,6 +36,26 @@ export function useBudgetSettings() {
   });
 }
 
+/** Empfänger, deren Name nicht sicher erkannt wurde */
+export type PayeeReview = { key: string; name: string; original: string; count: number; last_date: string };
+type PayeeName = { key: string; name: string };
+
+export const usePayeeReview = () =>
+  // Beginnt wie keys.bookings: ändert sich mit jeder Buchung
+  useQuery({ queryKey: [...keys.bookings, 'names'], queryFn: () => api<PayeeReview[]>('/me/payees/review'), staleTime: minute });
+
+export function useSavePayees() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (names: PayeeName[]) => api('/me/payees', { method: 'PUT', body: { names } }),
+    onSuccess: refresh,
+  });
+}
+
+/** Vorschläge der KI; gespeichert wird dabei nichts */
+export const useSuggestPayees = () =>
+  useMutation({ mutationFn: (names: string[]) => api<{ suggestions: PayeeName[] }>('/me/payees/suggest', { method: 'POST', body: { keys: names } }) });
+
 export type NewBooking = {
   category_id: number;
   amount: number;

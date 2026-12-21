@@ -7,9 +7,9 @@ import { type Contract, type ContractSuggestion, useContractSuggestions, useCont
 import { CountUp } from '../../components/CountUp';
 import { Icon } from '../../components/Icon';
 import { Loaded } from '../../components/Loaded';
-import { dayShort } from '../../lib/format';
 import { useMoney } from '../../lib/privacy';
 import { CancelContractDialog, ContractDialog, DeleteContractDialog } from './dialogs';
+import './contracts.css';
 import { PriceChanges } from './PriceChanges';
 import { SOON_DAYS, STATUS_PILL, byCategory, dateLong, deadlineText, hasDeadline, inDays, clearLegacyDismissed, intervalLabel, readLegacyDismissed, soonCancellable } from './model';
 
@@ -31,6 +31,8 @@ export function ContractsPage() {
   const suggestions = useContractSuggestions();
   const dismissSuggestions = useDismissSuggestions();
   const found = suggestions.data ?? [];
+  const current = found.filter((s) => !s.ended);
+  const ended = found.filter((s) => s.ended);
   const dismiss = (s: ContractSuggestion) => dismissSuggestions.mutate(s.keys ?? [s.key]);
   // Früher im Browser ausgeblendete Vorschläge einmal an den Server übergeben
   useEffect(() => {
@@ -38,6 +40,23 @@ export function ContractsPage() {
     if (legacy.length) dismissSuggestions.mutate(legacy, { onSuccess: clearLegacyDismissed });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nur beim ersten Öffnen der Seite
   }, []);
+
+  const suggestionRow = (s: ContractSuggestion) => (
+    <div className="row" key={s.key}>
+      <div className="grow">
+        <span className="trunc">{s.name}</span>
+        <span className="sub-line">
+          {eur(s.amount)} {intervalLabel(s.interval)} · {s.count}× {s.ended ? `bis ${dateLong(s.last_date)}` : `seit ${dateLong(s.first_date)}`} · {s.category_name}
+        </span>
+        {s.aliases?.length > 0 && <span className="sub-line">auch als {s.aliases.join(', ')}</span>}
+      </div>
+      <button className={`btn btn-sm${s.ended ? '' : ' btn-primary'}`} onClick={() => setOpen({ type: 'add', suggestion: s })}
+        aria-label={`${s.name} als Vertrag anlegen`}>Als Vertrag</button>
+      <button className="icon-btn" onClick={() => dismiss(s)} aria-label={`${s.name} ausblenden`} title="Ausblenden">
+        <Icon name="close" size={16} />
+      </button>
+    </div>
+  );
 
   return (
     <>
@@ -105,21 +124,15 @@ export function ContractsPage() {
             <span className="meta">regelmäßige Abbuchungen</span>
           </div>
           <div className="rows">
-            {found.map((s) => (
-              <div className="row" key={s.key}>
-                <div className="grow">
-                  <span className="trunc">{s.name}</span>
-                  <span className="sub-line">{eur(s.amount)} {intervalLabel(s.interval)} · {s.count}× seit {dayShort(s.first_date)} · {s.category_name}</span>
-                  {s.aliases?.length > 0 && <span className="sub-line">auch als {s.aliases.join(', ')}</span>}
-                </div>
-                <button className="btn btn-sm btn-primary" onClick={() => setOpen({ type: 'add', suggestion: s })}
-                  aria-label={`${s.name} als Vertrag anlegen`}>Als Vertrag</button>
-                <button className="icon-btn" onClick={() => dismiss(s)} aria-label={`${s.name} ausblenden`} title="Ausblenden">
-                  <Icon name="close" size={16} />
-                </button>
-              </div>
-            ))}
+            {current.map(suggestionRow)}
+            {current.length === 0 && <p className="empty-line">Nichts Laufendes, das noch fehlt.</p>}
           </div>
+          {ended.length > 0 && (
+            <details className="ended-found">
+              <summary>Vermutlich beendet ({ended.length})</summary>
+              <div className="rows">{ended.map(suggestionRow)}</div>
+            </details>
+          )}
         </section>
       )}
 
@@ -149,6 +162,7 @@ export function ContractsPage() {
                         <span className="strong">{eur(c.amount)}</span>
                         <span className="sub-line">{intervalLabel(c.interval)}</span>
                       </div>
+                      <Icon name="edit" size={16} />
                     </button>
                   ))}
                 </div>
@@ -159,7 +173,7 @@ export function ContractsPage() {
 
       {open?.type === 'add' && (
         <ContractDialog onClose={() => setOpen(null)} prefill={open.suggestion && {
-          name: open.suggestion.name, category: open.suggestion.kind, amount: open.suggestion.amount,
+          name: open.suggestion.name, provider: open.suggestion.name, category: open.suggestion.kind, amount: open.suggestion.amount,
           interval: open.suggestion.interval, start_date: open.suggestion.first_date,
         }} />
       )}

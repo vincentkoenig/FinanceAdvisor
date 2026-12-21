@@ -310,6 +310,8 @@ class Transaction(db.Model):
     # Fingerabdruck eines importierten Kontoumsatzes (imports/bank_service.py), damit
     # derselbe Umsatz bei einem zweiten Import nicht doppelt gebucht wird
     import_hash = db.Column(db.String(40))
+    # Name nur für diese importierte Buchung; description behält den Originaltext der Bank
+    custom_name = db.Column(db.String(200))
 
     __table_args__ = (db.UniqueConstraint('user_id', 'import_hash'),)
 
@@ -360,6 +362,20 @@ class ContractSuggestionDismissal(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     key = db.Column(db.String(200), nullable=False)
+    created_at = db.Column(db.DateTime, default=db.func.now())
+
+    __table_args__ = (db.UniqueConstraint('user_id', 'key'),)
+
+
+class PayeeName(db.Model):
+    """
+    PayeeName Tabelle - vom Nutzer vergebener oder bestätigter Name eines Empfängers. key ist der
+    Schlüssel aus imports/names.name_key; der Name gilt für alle importierten Buchungen mit ihm.
+    """
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    key = db.Column(db.String(200), nullable=False)
+    name = db.Column(db.String(80), nullable=False)
     created_at = db.Column(db.DateTime, default=db.func.now())
 
     __table_args__ = (db.UniqueConstraint('user_id', 'key'),)

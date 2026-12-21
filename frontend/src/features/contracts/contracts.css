@@ -1,0 +1,2 @@
+/* Erkannte Abbuchungen, die ausgeblieben sind */
+.ended-found > summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); cursor: pointer; }

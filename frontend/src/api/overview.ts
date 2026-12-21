@@ -63,6 +63,10 @@ export type Booking = {
   is_transfer?: boolean;
   /** Echter Tag einer Einnahme vom Ende des Vormonats, die zum abgefragten Monat zählt */
   carried_from?: string | null;
+  /** Text der Bank, falls die Beschreibung ein aufbereiteter Name ist */
+  original?: string | null;
+  /** Aus einem Import, nicht von Hand gebucht */
+  imported?: boolean;
 };
 
 export type Trade = {

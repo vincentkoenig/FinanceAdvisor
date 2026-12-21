@@ -56,6 +56,7 @@ class ExportTransaction(_Entry):
     is_paused: bool = False
     paused_at: Optional[datetime] = None
     import_hash: Optional[str] = Field(default=None, max_length=40)
+    custom_name: Optional[str] = Field(default=None, max_length=200)
 
 
 class ExportAsset(_Entry):
@@ -194,6 +195,11 @@ class ExportGoal(_Entry):
     entries: List[ExportGoalEntry] = []
 
 
+class ExportPayeeName(_Entry):
+    key: str = Field(min_length=1, max_length=200)
+    name: str = Field(min_length=1, max_length=80)
+
+
 class ExportFile(_Entry):
     format: Literal['fintrack-export']
     version: Literal[1]
@@ -220,6 +226,8 @@ class ExportFile(_Entry):
     analyst_signals: List[ExportAnalystSignal] = []
     # Seit den Sparzielen; ältere Dateien haben den Abschnitt nicht
     savings_goals: List[ExportGoal] = []
+    # Vergebene Namen für Empfänger; ältere Dateien haben den Abschnitt nicht
+    payee_names: List[ExportPayeeName] = []
     # Ausgeblendete Vertragsvorschläge (Empfängernamen); ältere Dateien haben den Abschnitt nicht
     dismissed_suggestions: List[Annotated[str, StringConstraints(min_length=1, max_length=200)]] = []
 

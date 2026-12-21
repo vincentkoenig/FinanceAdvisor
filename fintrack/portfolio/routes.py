@@ -235,7 +235,7 @@ def get_asset_transactions():
     einen zusätzlichen Request braucht.
     """
     transactions = AssetTransaction.query.filter_by(user_id=current_user.id) \
-        .order_by(AssetTransaction.date.desc()).all()
+        .order_by(AssetTransaction.date.desc(), AssetTransaction.id.desc()).all()
 
     result = []
     for transaction in transactions:

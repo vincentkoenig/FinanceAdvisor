@@ -16,7 +16,7 @@ from datetime import datetime
 from fintrack.api import ApiError
 from fintrack.budget.service import ensure_transfer_categories
 from fintrack.extensions import db
-from fintrack.models import (AccountBalance, AnalystSignal, Asset, AssetTransaction, Category, CategoryRule, ChatHistory, Contract, ContractSuggestionDismissal, DailyInsight, Dividend,
+from fintrack.models import (AccountBalance, AnalystSignal, Asset, AssetTransaction, Category, CategoryRule, ChatHistory, Contract, ContractSuggestionDismissal, DailyInsight, Dividend, PayeeName,
                              PortfolioAnalysis, SavingsGoal, SavingsGoalEntry, SavingsPlan, Transaction, UserAsset, Watchlist)
 from fintrack.portfolio.analysis import parse_stored_list
 from fintrack.account.schemas import EXPORT_FORMAT, EXPORT_VERSION
@@ -94,7 +94,8 @@ def export_user_data(user):
             {"ref": transaction_ref[t.id], "category_ref": category_ref.get(t.category_id),
              "amount": t.amount, "description": t.description, "date": _iso(t.date),
              "is_recurring": bool(t.is_recurring), "end_date": _iso(t.end_date),
-             "is_paused": bool(t.is_paused), "paused_at": _iso(t.paused_at), "import_hash": t.import_hash}
+             "is_paused": bool(t.is_paused), "paused_at": _iso(t.paused_at), "import_hash": t.import_hash,
+             "custom_name": t.custom_name}
             for t in transactions
         ],
         "assets": [
@@ -177,6 +178,7 @@ def export_user_data(user):
                          for e in SavingsGoalEntry.query.filter_by(goal_id=g.id).order_by(SavingsGoalEntry.id).all()]}
             for g in _by_id(SavingsGoal, user_id)
         ],
+        "payee_names": [{"key": p.key, "name": p.name} for p in _by_id(PayeeName, user_id)],
         "dismissed_suggestions": [d.key for d in _by_id(ContractSuggestionDismissal, user_id)],
     }
 
@@ -241,7 +243,8 @@ def import_user_data(user, data):
         transaction = _create(Transaction, user_id=user_id, category_id=category_ids[entry.category_ref],
                               amount=entry.amount, description=entry.description, date=entry.date,
                               is_recurring=entry.is_recurring, end_date=entry.end_date,
-                              is_paused=entry.is_paused, paused_at=entry.paused_at, import_hash=entry.import_hash)
+                              is_paused=entry.is_paused, paused_at=entry.paused_at, import_hash=entry.import_hash,
+                              custom_name=entry.custom_name)
         db.session.flush()
         transaction_ids[entry.ref] = transaction.id
 
@@ -298,6 +301,8 @@ def import_user_data(user, data):
                 category_id=category_ids[entry.category_ref])
     for entry in data.account_balances:
         _create(AccountBalance, user_id=user_id, date=entry.date, amount=entry.amount)
+    for key, name in {p.key: p.name for p in data.payee_names}.items():
+        _create(PayeeName, user_id=user_id, key=key, name=name)
     for key in dict.fromkeys(data.dismissed_suggestions):
         _create(ContractSuggestionDismissal, user_id=user_id, key=key)
     for entry in data.savings_goals:
@@ -317,6 +322,7 @@ def import_user_data(user, data):
         "analyst_signals": len(data.analyst_signals),
         "contracts": len(data.contracts), "category_rules": len(data.category_rules),
         "account_balances": len(data.account_balances),
+        "payee_names": len(data.payee_names),
         "dismissed_suggestions": len(set(data.dismissed_suggestions)),
         "savings_goals": len(data.savings_goals),
     }
