@@ -226,6 +226,15 @@ describe('Sparpläne', () => {
     expect(sent.plan).toEqual({ asset_id: 3, amount: 75, day_of_month: 5 });
   });
 
+  it('übernimmt einen an den Käufen erkannten Sparplan ohne eigene Ausführung', async () => {
+    data.planSuggestions = [{ key: 'plan:SAP.DE', asset_id: 3, asset_name: 'SAP SE', asset_symbol: 'SAP.DE', amount: 50, day_of_month: 2, count: 6, last_date: '2026-10-02' }];
+    renderApp('/portfolio');
+    await openTab(/Sparpläne/);
+    expect(await screen.findByText('Erkannt: 50,00 € am 2. jedes Monats · 6 Käufe')).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Sparplan SAP SE übernehmen' }));
+    await waitFor(() => expect(sent.plan).toEqual({ asset_id: 3, amount: 50, day_of_month: 2, via_import: true }));
+  });
+
   it('löscht erst nach Rückfrage', async () => {
     renderApp('/portfolio');
     const user = userEvent.setup();

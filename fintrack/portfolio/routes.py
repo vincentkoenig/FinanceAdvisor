@@ -9,7 +9,7 @@ den angemeldeten Nutzer.
 from datetime import date, datetime, timedelta
 
 # Third Party
-from flask import Blueprint, jsonify
+from flask import Blueprint, Response, jsonify
 from flask_login import current_user
 
 # Lokale Imports
@@ -17,12 +17,13 @@ from fintrack.api import ApiError, parse_body, parse_query
 from fintrack.auth.session import current_user_key, get_own, protect_blueprint
 from fintrack.extensions import db, limiter
 from fintrack.market.prices import get_current_price
-from fintrack.portfolio.savings_plans import is_due as plan_is_due
+from fintrack.market.logos import asset_logo
+from fintrack.portfolio.savings_plans import is_due as plan_is_due, last_executions, suggest_plans
 from fintrack.market.service import price_in_eur_on
 from fintrack.market.search import create_asset, search_assets
 from fintrack.models import (Asset, AssetTransaction, Dividend,
                              SavingsPlan, UserAsset, Watchlist)
-from fintrack.portfolio.schemas import (AssetCreate, AssetSearchQuery, BuyTrade, PositionCreate, RealizedGainsQuery,
+from fintrack.portfolio.schemas import (AssetCreate, AssetSearchQuery, BuyTrade, LogoQuery, PositionCreate, RealizedGainsQuery,
                                         SavingsPlanCreate, SellTrade, WatchlistAdd, WatchlistTarget)
 from fintrack.portfolio.chart import RANGES as CHART_RANGES, chart_data
 from fintrack.portfolio.history import portfolio_value_series
@@ -43,6 +44,17 @@ def get_asset_or_404(asset_id):
 
 
 # ─── ASSETS (für alle Nutzer gleich) ──────────────────────────────────────────
+
+@bp.route('/me/assets/logo', methods=['GET'])
+@limiter.limit('300 per minute', key_func=current_user_key)
+def get_asset_logo():
+    """Logo zu einem Symbol als PNG, 404 ohne Logo. Der Browser merkt sich beides."""
+    image = asset_logo(parse_query(LogoQuery).symbol)
+    response = Response(image or b'', status=200 if image else 404, mimetype='image/png')
+    response.headers['Cache-Control'] = f'private, max-age={7 * 86400 if image else 86400}'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
+
 
 @bp.route('/me/assets/<int:asset_id>/chart', methods=['GET'])
 @limiter.limit('60 per minute', key_func=current_user_key)
@@ -385,7 +397,8 @@ def add_savings_plan():
     get_asset_or_404(data.asset_id)
 
     db.session.add(SavingsPlan(user_id=current_user.id, asset_id=data.asset_id,
-                               amount=data.amount, day_of_month=data.day_of_month))
+                               amount=data.amount, day_of_month=data.day_of_month,
+                               via_import=data.via_import))
     db.session.commit()
 
     return jsonify({"message": "Sparplan erfolgreich angelegt"}), 201
@@ -401,6 +414,7 @@ def get_savings_plans():
     plans = SavingsPlan.query.filter_by(user_id=current_user.id, active=True).all()
 
     today = datetime.now()
+    executed = last_executions(current_user.id, plans)
     result = []
 
     for plan in plans:
@@ -414,11 +428,18 @@ def get_savings_plans():
             "asset_symbol": asset.symbol if asset else "-",
             "amount": plan.amount,
             "day_of_month": plan.day_of_month,
-            "last_executed": plan.last_executed.strftime('%Y-%m-%d') if plan.last_executed else None,
+            "last_executed": executed[plan.id].isoformat() if executed[plan.id] else None,
+            "via_import": plan.via_import,
             "is_due": plan_is_due(plan, today)
         })
 
     return jsonify(result), 200
+
+
+@bp.route('/me/savings-plans/suggestions', methods=['GET'])
+def get_savings_plan_suggestions():
+    """An regelmäßigen Käufen erkannte Sparpläne. Ausblenden über /me/contracts/suggestions/dismissed."""
+    return jsonify(suggest_plans(current_user.id)), 200
 
 
 @bp.route('/me/savings-plans/<int:plan_id>', methods=['DELETE'])
@@ -446,6 +467,8 @@ def execute_savings_plan(plan_id):
 
     if not plan:
         raise ApiError(404, 'Sparplan nicht gefunden')
+    if plan.via_import:
+        raise ApiError(400, 'Die Käufe dieses Sparplans kommen über den Import')
 
     asset = db.session.get(Asset, plan.asset_id)
     current_price = get_current_price(asset)

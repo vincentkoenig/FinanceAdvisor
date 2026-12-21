@@ -11,6 +11,7 @@ import {
 } from '../../api/overview';
 import { CountUp } from '../../components/CountUp';
 import { Fold } from '../../components/Fold';
+import { AssetLogo } from '../../components/AssetLogo';
 import { Icon } from '../../components/Icon';
 import { Loaded } from '../../components/Loaded';
 import { MonthFlow } from '../../components/MonthFlow';
@@ -19,7 +20,7 @@ import { dayShort, monthName, parseDay, pct, pctTone, tone } from '../../lib/for
 import { useMoney } from '../../lib/privacy';
 import { dateLong, inDays, soonCancellable } from '../contracts/model';
 import {
-  dayChange, largestPositions, monthFlow, planDates, portfolioTotals, recentBookings, signedAmount, token, topMovers,
+  dayChange, largestPositions, monthFlow, planDates, portfolioTotals, recentBookings, signedAmount, topMovers,
 } from './model';
 
 // Das braucht nicht jeder Besuch, darum nicht im Start der App
@@ -225,7 +226,7 @@ export function HomePage() {
                 <div className="rows">
                   {movers.map((p) => (
                     <div className="row" key={p.asset_id}>
-                      <span className="token" aria-hidden="true">{token(p.symbol, p.name)}</span>
+                      <AssetLogo symbol={p.symbol} name={p.name} />
                       <div className="grow">
                         <span className="trunc">{p.name}</span>
                         <span className="sub-line">{eur(p.value)}</span>
@@ -242,7 +243,7 @@ export function HomePage() {
                 <div className="rows">
                   {largestPositions(positions.data!).map((p) => (
                     <div className="row" key={p.asset_id}>
-                      <span className="token" aria-hidden="true">{token(p.symbol, p.name)}</span>
+                      <AssetLogo symbol={p.symbol} name={p.name} />
                       <div className="grow">
                         <span className="trunc">{p.name}</span>
                         <span className="sub-line">{eur(p.value)}</span>

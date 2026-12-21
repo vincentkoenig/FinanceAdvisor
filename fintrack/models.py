@@ -147,6 +147,18 @@ class SavingsPlan(db.Model):
     start_date = db.Column(db.DateTime, default=db.func.now())
     last_executed = db.Column(db.DateTime)  # NULL solange noch nie ausgeführt
     active = db.Column(db.Boolean, default=True)
+    # Läuft beim Broker: Käufe kommen nur über den Import, in der App ist nichts zu bestätigen
+    via_import = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+
+
+class AssetLogo(db.Model):
+    """
+    AssetLogo Tabelle - zwischengespeichertes Logo je Symbol, für alle Nutzer gleich.
+    image ist NULL, wenn die Quelle keins hat (siehe market/logos.py).
+    """
+    symbol = db.Column(db.String(30), primary_key=True)
+    image = db.Column(db.LargeBinary)
+    fetched_at = db.Column(db.DateTime, nullable=False)
 
 
 class Dividend(db.Model):

@@ -90,6 +90,8 @@ h2 { font-size: var(--fs-section); line-height: 24px; font-weight: 600; }
 .row .end { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .trunc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 .token { width: 32px; height: 32px; flex: none; border-radius: 999px; display: grid; place-items: center; background: var(--raised); color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.01em; }
+.token { overflow: hidden; }
+.token img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: cover; }
 .panel-head .meta { color: var(--muted); font-size: var(--fs-small); }
 .count-up::before { content: attr(data-value); }
 

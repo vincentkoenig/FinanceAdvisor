@@ -65,3 +65,9 @@ class SavingsPlanCreate(RequestModel):
     amount: PositiveFloat
     # Bis 28, damit der Termin in jedem Monat existiert
     day_of_month: int = Field(ge=1, le=28)
+    # Läuft beim Broker, Käufe kommen über den Import
+    via_import: bool = False
+
+
+class LogoQuery(RequestModel):
+    symbol: str = Field(pattern=r'^[A-Z0-9][A-Z0-9.^=-]{0,29}$')
