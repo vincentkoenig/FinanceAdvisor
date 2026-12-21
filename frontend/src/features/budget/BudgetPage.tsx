@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useBank } from '../../api/bank';
-import { type Category, useCategories, useMonthBookings, useTogglePause } from '../../api/budget';
+import { type Category, useCategories, useMonthBookings, usePayeeReview, useTogglePause } from '../../api/budget';
 import { type Booking, useBudgetSummary, useSavingsPlans } from '../../api/overview';
 import { CountUp } from '../../components/CountUp';
 import { Icon } from '../../components/Icon';
@@ -19,6 +19,7 @@ import { PriceChanges } from '../contracts/PriceChanges';
 import { BalancesDialog } from './BalancesDialog';
 import { MonthRuleDialog } from './MonthRuleDialog';
 import { GoalsSection } from './Goals';
+import { NamesDialog } from './NamesDialog';
 import { AddBookingDialog, DeleteBookingDialog, EditBookingDialog } from './dialogs';
 import {
   asSummary, byCategory, counts, dayInMonth, daysForAverage, mainCategory, monthStart, monthTotals, sortBookings,
@@ -30,7 +31,7 @@ const monthLabel = (month: Date) => month.toLocaleDateString('de-DE', { month: '
 const monthOnly = (month: Date) => month.toLocaleDateString('de-DE', { month: 'long' });
 const dayMonth = (iso: string) => parseDay(iso).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
 
-type Open = { type: 'add' } | { type: 'rule' } | { type: 'balances' } | { type: 'edit'; booking: Booking } | { type: 'delete'; booking: Booking } | null;
+type Open = { type: 'add' } | { type: 'rule' } | { type: 'balances' } | { type: 'names' } | { type: 'edit'; booking: Booking } | { type: 'delete'; booking: Booking } | null;
 
 export function BudgetPage() {
   const { eur } = useMoney();
@@ -44,6 +45,7 @@ export function BudgetPage() {
   const summary = useBudgetSummary();
   const plans = useSavingsPlans();
   const bank = useBank();
+  const unsure = usePayeeReview().data?.length ?? 0;
   const waiting = bank.data?.review_count ?? 0;
   const [open, setOpen] = useState<Open>(null);
   const [kind, setKind] = useState<'expense' | 'income'>('expense');
@@ -164,6 +166,7 @@ export function BudgetPage() {
         <div className="panel-head">
           <h2 id="h-bookings">Buchungen</h2>
           {bookings.data && <span className="meta">{bookings.data.length} im {monthOnly(month)}</span>}
+          {unsure > 0 && <button className="btn btn-sm" onClick={() => setOpen({ type: 'names' })}>{unsure === 1 ? '1 Namen' : `${unsure} Namen`} prüfen</button>}
         </div>
         <Loaded queries={[bookings, categories]}>
           {() => bookings.data!.length === 0
@@ -178,6 +181,7 @@ export function BudgetPage() {
       </section>
 
       {open?.type === 'balances' && <BalancesDialog onClose={() => setOpen(null)} />}
+      {open?.type === 'names' && <NamesDialog onClose={() => setOpen(null)} />}
       {open?.type === 'rule' && <MonthRuleDialog value={summary.data?.income_from_day ?? null} onClose={() => setOpen(null)} />}
       {open?.type === 'add' && <AddBookingDialog defaultDate={defaultDate} onClose={() => setOpen(null)} />}
       {open?.type === 'edit' && <EditBookingDialog booking={open.booking} onClose={() => setOpen(null)} />}
@@ -191,8 +195,15 @@ type BookingsProps = { bookings: Booking[]; month: Date; categories: Category[];
 function Bookings({ bookings, month, categories, onEdit, onDelete }: BookingsProps) {
   const { eur } = useMoney();
   const toggle = useTogglePause();
+  // Buchung, deren Originaltext gerade offen ist
+  const [shown, setShown] = useState<number | null>(null);
   const notify = useToast();
   const name = (b: Booking) => b.description || b.category_name || 'Buchung';
+  const label = (b: Booking) => b.original
+    ? <button type="button" className="trunc name-toggle" aria-expanded={shown === b.id} title="Text der Bank zeigen"
+        onClick={() => setShown(shown === b.id ? null : b.id)}>{name(b)}</button>
+    : <span className="trunc" title={name(b)}>{name(b)}</span>;
+  const bankText = (b: Booking) => b.original && shown === b.id && <span className="sub-line bank-text">{b.original}</span>;
   const amount = (b: Booking) => eur(signedAmount(b), { sign: signedAmount(b) > 0 });
   const where = (b: Booking) => {
     const main = mainCategory(b.category_id, categories);
@@ -233,12 +244,13 @@ function Bookings({ bookings, month, categories, onEdit, onDelete }: BookingsPro
                 <td className="r muted">{dayMonth(dayInMonth(b, month))}</td>
                 <td>
                   <span className="booking-name">
-                    <span className="trunc" title={name(b)}>{name(b)}</span>
+                    {label(b)}
                     {b.is_recurring && <span className="pill pill-inline">{paused(b) ? 'pausiert' : 'monatlich'}</span>}
                     {b.is_transfer && <span className="pill pill-inline">Umbuchung</span>}
                     {b.carried_from && <span className="pill pill-inline">zählt für {monthOnly(month)}</span>}
                   </span>
                   <span className="sub-line trunc">{where(b)}</span>
+                  {bankText(b)}
                 </td>
                 <td className={`r strong${signedAmount(b) > 0 ? ' pos' : ''}`}>{amount(b)}</td>
                 <td className="r nowrap">{actions(b)}</td>
@@ -251,11 +263,12 @@ function Bookings({ bookings, month, categories, onEdit, onDelete }: BookingsPro
         {bookings.map((b) => (
           <div className={`row${paused(b) ? ' is-paused' : ''}`} key={b.id}>
             <div className="grow">
-              <span className="trunc">{name(b)}</span>
+              {label(b)}
               <span className="sub-line">
                 {[dayShort(dayInMonth(b, month)), (b.category_type === 'income' ? null : mainCategory(b.category_id, categories)?.name) ?? b.category_name, b.is_recurring ? (paused(b) ? 'pausiert' : 'monatlich') : null, b.is_transfer ? 'Umbuchung' : null, b.carried_from ? `zählt für ${monthOnly(month)}` : null]
                   .filter(Boolean).join(' · ')}
               </span>
+              {bankText(b)}
             </div>
             <span className={`end strong${signedAmount(b) > 0 ? ' pos' : ''}`}>{amount(b)}</span>
             {actions(b)}

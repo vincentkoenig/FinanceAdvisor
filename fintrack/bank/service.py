@@ -31,7 +31,7 @@ from fintrack.api import ApiError
 from fintrack.bank.client import BankApiError, EnableBankingClient
 from fintrack.contracts.terms import today_berlin
 from fintrack.extensions import db
-from fintrack.imports.bank_service import _norm, _suggestions, build_preview, description_for
+from fintrack.imports.bank_service import _norm, _suggestions, build_preview, description_for, learned_category
 from fintrack.imports.rules import RuleBook
 from fintrack.models import (AccountBalance, BankAccount, BankConnection, BankTransaction, Category,
                              Transaction)
@@ -236,7 +236,7 @@ def _confident(row, learned, rules):
     """Sichere Kategorie: gleicher Empfänger wie bei einer früheren Buchung oder eine eigene Regel."""
     by_text, _ = learned
     income = row.amount > 0
-    exact = by_text.get((income, _norm(description_for(row.counterparty, row.purpose))))
+    exact = learned_category(by_text, income, description_for(row.counterparty, row.purpose))
     if exact:
         return exact, 'learned'
     own = rules.own_rule(income, row.counterparty, row.purpose)

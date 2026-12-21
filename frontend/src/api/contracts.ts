@@ -66,6 +66,8 @@ export type ContractSuggestion = {
   category_id: number;
   category_name: string;
   kind: ContractCategory;
+  /** Die nächste Abbuchung ist ausgeblieben */
+  ended?: boolean;
 };
 
 export const useContractSuggestions = () =>

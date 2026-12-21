@@ -196,4 +196,25 @@ describe('Haushaltsbuch', () => {
     expect(await screen.findByLabelText('Betrag')).toBeInTheDocument();
     expect(screen.getByLabelText('Unterkategorie')).toHaveDisplayValue('Lebensmittel');
   });
+
+  it('zeigt den Text der Bank auf Tippen und lässt unsichere Namen prüfen', async () => {
+    data.transactions[0] = { ...data.transactions[0], description: 'Kurzname', original: 'LANGER TEXT DER BANK 4711' } as (typeof data.transactions)[0];
+    data.payees = [{ key: 'xy', name: 'Xy Markt 12', original: 'XY MARKT 12 KARTE', count: 3, last_date: '2026-10-01' }];
+    renderApp('/budget');
+    const user = userEvent.setup();
+    expect(screen.queryByText('LANGER TEXT DER BANK 4711')).not.toBeInTheDocument();
+    await user.click((await screen.findAllByRole('button', { name: 'Kurzname' }))[0]);
+    expect(screen.getAllByText('LANGER TEXT DER BANK 4711').length).toBeGreaterThan(0);
+
+    await user.click(await screen.findByRole('button', { name: '1 Namen prüfen' }));
+    const box = await screen.findByRole('dialog', { name: 'Namen prüfen' });
+    const field = await within(box).findByLabelText('Name für XY MARKT 12 KARTE');
+    expect(field).toHaveValue('Xy Markt 12');
+    await user.click(within(box).getByRole('button', { name: 'KI-Vorschläge holen' }));
+    await waitFor(() => expect(field).toHaveValue('Musterladen'));
+    expect(sent.payees).toBeUndefined();
+    await user.click(within(box).getByRole('button', { name: '1 Name übernehmen' }));
+    await waitFor(() => expect(sent.payees).toEqual({ names: [{ key: 'xy', name: 'Musterladen' }] }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: '1 Namen prüfen' })).not.toBeInTheDocument());
+  });
 });

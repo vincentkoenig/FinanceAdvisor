@@ -8,15 +8,17 @@ Registriert unter /api/v1, alle Routen beziehen sich auf den angemeldeten Nutzer
 from datetime import datetime
 
 # Third Party
-from flask import Blueprint, jsonify
+from flask import Blueprint, current_app, jsonify
 from flask_login import current_user
 
 # Lokale Imports
 from fintrack.api import ApiError, parse_body, parse_query
-from fintrack.auth.session import get_own, protect_blueprint
-from fintrack.budget.schemas import BalanceCreate, BudgetSettings, CategoryCreate, CategoryUpdate, MonthQuery, TransactionCreate, TransactionUpdate
+from fintrack.auth.session import current_user_key, get_own, protect_blueprint
+from fintrack.budget.schemas import BalanceCreate, BudgetSettings, CategoryCreate, CategoryUpdate, MonthQuery, PayeeKeys, PayeeNames, TransactionCreate, TransactionUpdate
 from fintrack.budget.service import CashLedger, calculate_budget_summary, create_default_categories, month_entries, wealth_series
-from fintrack.extensions import db
+from fintrack.extensions import db, limiter
+from fintrack.imports.names import name_key
+from fintrack.imports.payees import display_name, own_names, save_names, suggest_names, unsure_payees
 from fintrack.models import AccountBalance, Category, CategoryRule, Contract, Transaction
 
 bp = Blueprint('budget', __name__)
@@ -199,14 +201,19 @@ def get_transactions():
         carried = {}
         transactions = Transaction.query.filter_by(user_id=user_id).order_by(Transaction.date.desc()).all()
 
+    names = own_names(user_id)
     result = []
     for transaction in transactions:
         category = db.session.get(Category, transaction.category_id)
+        name = display_name(transaction, names)
 
         result.append({
             "id": transaction.id,
             "amount": transaction.amount,
-            "description": transaction.description,
+            # Aufbereiteter Name; original ist der Text der Bank, falls er davon abweicht
+            "description": name,
+            "original": transaction.description if name != transaction.description else None,
+            "imported": bool(transaction.import_hash),
             "date": transaction.date.strftime('%Y-%m-%d'),
             "end_date": transaction.end_date.strftime('%Y-%m-%d') if transaction.end_date else None,
             "is_recurring": transaction.is_recurring,
@@ -261,6 +268,8 @@ def update_transaction(transaction_id):
     anderen Buchungen mit derselben bisherigen Beschreibung in derselben Richtung (z.B. alle
     importierten "Vodafone GmbH"). Einnahmen bleiben Einnahmen und Ausgaben Ausgaben: der Betrag
     ist immer positiv gespeichert, die Richtung steckt in der Kategorie.
+    Bei importierten Buchungen ist die Beschreibung der angezeigte Name: Der Text der Bank bleibt
+    stehen, mit same_description gilt der Name für alle (auch künftige) Buchungen dieses Empfängers.
     """
     data = parse_body(TransactionUpdate)
     transaction = get_own(Transaction, transaction_id)
@@ -280,15 +289,30 @@ def update_transaction(transaction_id):
 
     targets = [transaction]
     old_description = (transaction.description or '').strip().lower()
-    if data.same_description and old_description:
+    imported = bool(transaction.import_hash and old_description)
+    if data.same_description and imported:
+        # Gleicher Empfänger, auch wenn die Bank ihn anders schreibt
+        key = name_key(transaction.description)
+        others = Transaction.query.filter(Transaction.user_id == current_user.id, Transaction.id != transaction.id,
+                                          Transaction.import_hash.isnot(None)).all()
+        targets += [t for t in others if t.description and name_key(t.description) == key and is_income(t.category_id) == income]
+    elif data.same_description and old_description:
         others = Transaction.query.filter(
             Transaction.user_id == current_user.id, Transaction.id != transaction.id,
             db.func.lower(db.func.trim(Transaction.description)) == old_description).all()
         targets += [t for t in others if is_income(t.category_id) == income]
 
+    shown = display_name(transaction, own_names(current_user.id))
     for target in targets:
         target.category_id = category.id
-        target.description = data.description
+        if not imported:
+            target.description = data.description
+    if imported and data.description != shown:
+        if data.same_description and data.description:
+            save_names(current_user.id, [(name_key(transaction.description), data.description[:80])])
+            transaction.custom_name = None
+        else:
+            transaction.custom_name = data.description
     db.session.commit()
 
     message = 'Buchung geändert' if len(targets) == 1 else f'{len(targets)} Buchungen geändert'
@@ -351,6 +375,35 @@ def update_budget_settings():
     current_user.income_from_day = parse_body(BudgetSettings).income_from_day
     db.session.commit()
     return jsonify({"income_from_day": current_user.income_from_day}), 200
+
+
+# ─── NAMEN DER EMPFÄNGER ──────────────────────────────────────────────────────
+
+@bp.route('/me/payees/review', methods=['GET'])
+def review_payees():
+    """Empfänger, deren Name FinTrack nicht sicher erkannt hat, häufigste zuerst."""
+    return jsonify(unsure_payees(current_user.id)), 200
+
+
+@bp.route('/me/payees', methods=['PUT'])
+def name_payees():
+    """Namen für Empfänger speichern; sie gelten für alle ihre importierten Buchungen."""
+    entries = parse_body(PayeeNames).names
+    save_names(current_user.id, [(e.key, e.name) for e in entries])
+    db.session.commit()
+    return jsonify({"message": "Namen gespeichert", "saved": len(entries)}), 200
+
+
+@bp.route('/me/payees/suggest', methods=['POST'])
+@limiter.limit("20 per hour", key_func=current_user_key)
+def suggest_payees():
+    """KI-Vorschläge für unsichere Empfänger. Speichert nichts."""
+    keys = parse_body(PayeeKeys).keys
+    try:
+        return jsonify({"suggestions": suggest_names(current_user, keys)}), 200
+    except Exception as error:
+        current_app.logger.warning('KI-Namen fehlgeschlagen: %s', type(error).__name__)
+        raise ApiError(502, 'Die KI-Vorschläge sind gerade nicht verfügbar') from error
 
 
 # ─── KONTOSTÄNDE ──────────────────────────────────────────────────────────────

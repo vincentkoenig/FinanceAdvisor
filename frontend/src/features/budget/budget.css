@@ -1,2 +1,8 @@
 /* Haushaltsbuch: Link im Text der Leitfläche, der einen Dialog öffnet */
 .lead-link { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+
+/* Namen der Empfänger: Text der Bank, auf Tippen sichtbar */
+.name-toggle { min-width: 0; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.name-toggle:hover { text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 2px; }
+.bank-text { overflow-wrap: anywhere; white-space: normal; }
+.names-list { display: grid; gap: 14px; }

@@ -220,7 +220,7 @@ describe('Verträge', () => {
     renderApp('/contracts');
     const user = userEvent.setup();
     const panel = await region('Erkannt in deinen Umsätzen');
-    expect(panel).toHaveTextContent('Beispiel AG34,38 € monatlich · 4× seit 1. Juli · Sonstige Versicherungen');
+    expect(panel).toHaveTextContent('Beispiel AG34,38 € monatlich · 4× seit 01.07.2026 · Sonstige Versicherungen');
     // Zusammengefasste Empfänger: der andere Name steht darunter
     expect(panel).toHaveTextContent('auch als Gym Berlin');
 
@@ -241,6 +241,24 @@ describe('Verträge', () => {
     expect(await screen.findByText(/^Beispiel AG gespeichert/)).toBeInTheDocument();
     expect(sent.contract).toMatchObject({ name: 'Beispiel AG', category: 'insurance', amount: 34.38, interval: 'monthly', renewal_months: 12 });
     expect(sent.link).toBeUndefined();
+  });
+
+  it('zeigt ausgebliebene Abbuchungen getrennt und trägt den Anbieter ein', async () => {
+    data.contractSuggestions = [
+      { key: 'alt', keys: ['alt'], aliases: [], name: 'Altvertrag', amount: 10, interval: 'monthly', first_date: '2025-01-01', last_date: '2025-12-05', count: 12, category_id: 5, category_name: 'Sonstige Versicherungen', kind: 'insurance', ended: true },
+    ];
+    renderApp('/contracts');
+    const user = userEvent.setup();
+    const panel = await region('Erkannt in deinen Umsätzen');
+    expect(panel).toHaveTextContent('Nichts Laufendes, das noch fehlt.');
+    await user.click(within(panel).getByText('Vermutlich beendet (1)'));
+    await user.click(within(panel).getByRole('button', { name: 'Altvertrag als Vertrag anlegen' }));
+    const box = await screen.findByRole('dialog', { name: 'Vertrag hinzufügen' });
+    expect(within(box).getByLabelText('Anbieter')).toHaveValue('Altvertrag');
+    await user.clear(within(box).getByLabelText('Name'));
+    await user.type(within(box).getByLabelText('Name'), 'Meine Haftpflicht');
+    await user.click(within(box).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(sent.contract).toMatchObject({ name: 'Meine Haftpflicht', provider: 'Altvertrag' }));
   });
 
   it('übergibt früher im Browser ausgeblendete Vorschläge an den Server', async () => {

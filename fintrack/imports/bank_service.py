@@ -19,6 +19,7 @@ from datetime import datetime
 
 from fintrack.api import ApiError
 from fintrack.extensions import db
+from fintrack.imports.names import PAYMENT_SERVICES, name_key
 from fintrack.imports.rules import RuleBook
 from fintrack.models import Category, Transaction
 
@@ -87,13 +88,19 @@ def _covering_booking(row, recurring, used):
     return None
 
 
+def payee_key(text):
+    """Schlüssel des Empfängers fürs Lernen; None, wenn der Name nichts über den Zweck sagt (nur "PayPal")."""
+    key = name_key(text)
+    return None if not key or key in PAYMENT_SERVICES else f'name:{key}'
+
+
 def _suggestions(user_id, categories):
     """
     Was FinTrack aus früheren Buchungen gelernt hat, getrennt nach Richtung (Einnahme/Ausgabe):
     ganzer Text -> Kategorie (z.B. 'rewe markt' -> Lebensmittel) und einzelnes Wort -> Kategorie.
     Die neueste Buchung gewinnt - ordnet man einen Empfänger um, gilt beim nächsten Import das Neue.
     """
-    by_text, by_word = {}, {}
+    by_text, by_word, seen = {}, {}, {}
     bookings = Transaction.query.filter_by(user_id=user_id).order_by(Transaction.date.asc(), Transaction.id.asc()).all()
     for booking in bookings:
         kind = categories.get(booking.category_id)
@@ -101,9 +108,19 @@ def _suggestions(user_id, categories):
             continue
         income = kind == 'income'
         by_text[(income, _norm(booking.description))] = booking.category_id
+        # Derselbe Empfänger in anderer Schreibweise, aber nur wenn er immer in derselben Kategorie liegt
+        # (eine Versicherung kann Kfz und Rente zugleich abbuchen)
+        key = payee_key(booking.description) if booking.import_hash else None
+        if key:
+            seen.setdefault((income, key), set()).add(booking.category_id)
         for word in words(booking.description):
             by_word[(income, word)] = booking.category_id
+    by_text.update({key: next(iter(ids)) for key, ids in seen.items() if len(ids) == 1})
     return by_text, by_word
+
+
+def learned_category(by_text, income, description):
+    return by_text.get((income, _norm(description))) or by_text.get((income, payee_key(description)))
 
 
 def _suggest(row, learned, rules):
@@ -114,7 +131,7 @@ def _suggest(row, learned, rules):
     """
     by_text, by_word = learned
     income = row.amount > 0
-    exact = by_text.get((income, _norm(description_for(row.counterparty, row.purpose))))
+    exact = learned_category(by_text, income, description_for(row.counterparty, row.purpose))
     if exact:
         return exact, 'learned'
     own = rules.own_rule(income, row.counterparty, row.purpose)

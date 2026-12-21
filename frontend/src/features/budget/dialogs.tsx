@@ -202,15 +202,16 @@ export function EditBookingDialog({ booking, onClose }: { booking: Booking; onCl
             </select>
           </Field>
         </div>
-        <Field id="edit-description" label="Beschreibung" error={errors.description}>
+        <Field id="edit-description" label={booking.imported ? 'Name' : 'Beschreibung'} error={errors.description}>
           <input className="input" id="edit-description" placeholder="optional" maxLength={200} value={description}
             onChange={(e) => setDescription(e.target.value)} {...describe('edit-description', errors.description)} />
         </Field>
+        {booking.original && <p className="hint bank-text">Text der Bank: {booking.original}</p>}
         {original && (
           <div className="switch-row">
             <div className="text">
               <label htmlFor="edit-same" className="strong">Für alle Buchungen „{original}“</label>
-              <p className="hint">Ändert auch alle anderen {income ? 'Einnahmen' : 'Ausgaben'} mit genau dieser Beschreibung, in allen Monaten</p>
+              <p className="hint">Ändert auch alle anderen {income ? 'Einnahmen' : 'Ausgaben'} {booking.imported ? 'dieses Empfängers' : 'mit genau dieser Beschreibung'}, in allen Monaten</p>
             </div>
             <input type="checkbox" className="switch" id="edit-same" checked={same} onChange={(e) => setSame(e.target.checked)} />
           </div>
