@@ -9,9 +9,13 @@ import {
   type Dividend, type SavingsPlan, type Trade,
   useDividends, useExecutePlan, usePerformance, usePortfolioHistory, usePositions, useSavingsPlans, useTrades,
 } from '../../api/overview';
-import { type RealizedGains, type Sale, type WatchItem, useRealizedGains, useTaxJoint, useWatchlist } from '../../api/portfolio';
+import {
+  type PlanSuggestion, type RealizedGains, type Sale, type WatchItem,
+  useCreatePlan, useDismissPlan, usePlanSuggestions, useRealizedGains, useTaxJoint, useWatchlist,
+} from '../../api/portfolio';
 import { earningsByAsset, useCalendar } from '../../api/events';
 import { CountUp } from '../../components/CountUp';
+import { AssetLogo } from '../../components/AssetLogo';
 import { Icon } from '../../components/Icon';
 import { Loaded } from '../../components/Loaded';
 import { useToast } from '../../components/Toast';
@@ -20,7 +24,7 @@ import { ValueChart } from '../../components/ValueChart';
 import { useIsPhone } from '../../components/Fold';
 import { dayShort, parseDay, pct, pctTone, tone } from '../../lib/format';
 import { useMoney } from '../../lib/privacy';
-import { type PositionRow, costPrice, planDates, portfolioTotals, positionRows, token } from '../home/model';
+import { type PositionRow, costPrice, planDates, portfolioTotals, positionRows } from '../home/model';
 import { Heatmap } from './Heatmap';
 import { AddAssetDialog, DeletePlanDialog, type PlanAsset, PlanDialog, PositionDialog, WatchDialog } from './dialogs';
 import {
@@ -410,7 +414,7 @@ function Positions({ rows, onOpen }: { rows: PositionRow[]; onOpen: (row: Positi
               <tr key={p.asset_id} className="row-link" onClick={() => onOpen(p)}>
                 <td>
                   <div className="ident">
-                    <span className="token" aria-hidden="true">{token(p.symbol, p.name)}</span>
+                    <AssetLogo symbol={p.symbol} name={p.name} />
                     <div className="min0">
                       <button className="name trunc plain-btn" onClick={(e) => { e.stopPropagation(); onOpen(p); }}>{p.name}</button>
                       <span className="sub-line">{p.symbol}{earnings.has(p.asset_id) && ` · Zahlen ${dayShort(earnings.get(p.asset_id)!)}`}</span>
@@ -448,7 +452,7 @@ function Positions({ rows, onOpen }: { rows: PositionRow[]; onOpen: (row: Positi
         <div className="rows">
           {sorted.map((p) => (
             <button className="row row-btn" key={p.asset_id} onClick={() => onOpen(p)}>
-              <span className="token" aria-hidden="true">{token(p.symbol, p.name)}</span>
+              <AssetLogo symbol={p.symbol} name={p.name} />
               <span className="grow">
                 <span className="trunc">{p.name}</span>
                 <span className="sub-line">{qty(p.quantity)} Stück · <span className={tone(p.gain)}>{p.gainPct === null ? '–' : pct(p.gainPct)}</span> seit Kauf{earnings.has(p.asset_id) && ` · Zahlen ${dayShort(earnings.get(p.asset_id)!)}`}</span>
@@ -679,7 +683,7 @@ function Watchlist({ query, onAdd, onOpen }: { query: ReturnType<typeof useWatch
                 const change = w.current_price && w.price_added ? (w.current_price / w.price_added - 1) * 100 : null;
                 return (
                   <button className="row row-btn" key={w.asset_id} onClick={() => onOpen(w)}>
-                    <span className="token" aria-hidden="true">{token(w.symbol, w.name)}</span>
+                    <AssetLogo symbol={w.symbol} name={w.name} />
                     <span className="grow"><span className="trunc">{w.name}</span><span className="sub-line">{w.symbol} · beobachtet seit {w.added_at}{w.target_price !== null && (w.target_hit ? ' · Ziel erreicht' : ` · Ziel ${eur(w.target_price)}`)}{earnings.has(w.asset_id) && ` · Zahlen ${dayShort(earnings.get(w.asset_id)!)}`}</span></span>
                     <span className="end">
                       <span className="strong block">{w.current_price ? eur(w.current_price) : '–'}</span>
@@ -705,6 +709,14 @@ function Plans({ query, today, onAdd, onDelete }: PlansProps) {
     onSuccess: (result) => notify(`Sparplan ausgeführt: ${qty(result.quantity)} Stück zu ${eur(result.price)}`),
     onError: (error) => notify(error.message, { error: true }),
   });
+  const found = usePlanSuggestions().data ?? [];
+  const create = useCreatePlan();
+  const dismiss = useDismissPlan();
+  const failed = (error: Error) => notify(error.message, { error: true });
+  const adopt = (s: PlanSuggestion) => create.mutate(
+    { asset_id: s.asset_id, amount: s.amount, day_of_month: s.day_of_month, via_import: true },
+    { onSuccess: () => notify(`Sparplan ${s.asset_name} übernommen`), onError: failed },
+  );
   const monthly = query.data?.reduce((sum, p) => sum + p.amount, 0) ?? 0;
 
   return (
@@ -714,19 +726,36 @@ function Plans({ query, today, onAdd, onDelete }: PlansProps) {
         {monthly > 0 && <span className="meta num">{eur(monthly)} pro Monat</span>}
         <button className="btn btn-sm" onClick={onAdd}><Icon name="plus" size={16} />Sparplan anlegen</button>
       </div>
+      {found.length > 0 && (
+        <div className="rows">
+          {found.map((s) => (
+            <div className="row" key={s.key}>
+              <AssetLogo symbol={s.asset_symbol} name={s.asset_name} />
+              <div className="grow">
+                <span className="trunc">{s.asset_name}</span>
+                <span className="sub-line">Erkannt: {eur(s.amount)} am {s.day_of_month}. jedes Monats · {s.count} Käufe</span>
+              </div>
+              <button className="btn btn-primary btn-sm" onClick={() => adopt(s)} disabled={create.isPending}
+                aria-label={`Sparplan ${s.asset_name} übernehmen`}>Übernehmen</button>
+              <button className="icon-btn" onClick={() => dismiss.mutate(s, { onError: failed })} disabled={dismiss.isPending}
+                aria-label={`Sparplan ${s.asset_name} ausblenden`} title="Ausblenden"><Icon name="close" size={16} /></button>
+            </div>
+          ))}
+        </div>
+      )}
       <Loaded queries={[query]}>
         {() => {
-          if (query.data!.length === 0) return <p className="empty-line">Noch keine Sparpläne. Ein Sparplan kauft jeden Monat für einen festen Betrag.</p>;
+          if (query.data!.length === 0) return found.length > 0 ? null : <p className="empty-line">Noch keine Sparpläne. Ein Sparplan kauft jeden Monat für einen festen Betrag.</p>;
           const { due, upcoming } = planDates(query.data!, today);
           return (
             <div className="rows">
               {[...due, ...upcoming].map(({ plan, date }) => (
                 <div className="row" key={plan.id}>
-                  <span className="token" aria-hidden="true">{token(plan.asset_symbol, plan.asset_name)}</span>
+                  <AssetLogo symbol={plan.asset_symbol} name={plan.asset_name} />
                   <div className="grow">
                     <span className="trunc">{plan.asset_name}</span>
                     <span className="sub-line">
-                      {eur(plan.amount)} am {Math.min(plan.day_of_month, 28)}. jedes Monats{plan.last_executed && ` · zuletzt ${dayShort(plan.last_executed)}`}
+                      {eur(plan.amount)} am {Math.min(plan.day_of_month, 28)}. jedes Monats{plan.last_executed && ` · zuletzt ${dayShort(plan.last_executed)}`}{plan.via_import && ' · Käufe über den Import'}
                     </span>
                   </div>
                   {plan.is_due

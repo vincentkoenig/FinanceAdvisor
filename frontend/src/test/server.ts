@@ -47,6 +47,7 @@ const initialData = () => ({
     { id: 7, asset_id: 1, asset_name: 'iShares Core MSCI World', asset_symbol: 'EUNL.DE', amount: 200, day_of_month: 1, last_executed: '2026-09-01', is_due: true },
     { id: 8, asset_id: 2, asset_name: 'Bitcoin', asset_symbol: 'BTC-EUR', amount: 50, day_of_month: 15, last_executed: '2026-10-15', is_due: false },
   ],
+  planSuggestions: [] as { key: string; asset_id: number; asset_name: string; asset_symbol: string; amount: number; day_of_month: number; count: number; last_date: string }[],
   transactions: [
     { id: 11, amount: 3000, description: 'Gehalt', date: '2026-10-01', end_date: null, is_recurring: true, is_paused: false, paused_at: null, category_id: 1, category_name: 'Lohn', category_type: 'income' },
     { id: 12, amount: 54.9, description: 'Wocheneinkauf', date: '2026-10-28', end_date: null, is_recurring: false, is_paused: false, paused_at: null, category_id: 2, category_name: 'Lebensmittel', category_type: 'variable_expense' },
@@ -261,6 +262,7 @@ export const handlers = [
     data.balances = data.balances.filter((b) => b.id !== Number(params.id));
     return HttpResponse.json({ message: 'Kontostand gelöscht' });
   }),
+  http.get('/api/v1/me/savings-plans/suggestions', () => HttpResponse.json(data.planSuggestions)),
   http.get('/api/v1/me/savings-plans', () => HttpResponse.json(data.savingsPlans)),
   http.get('/api/v1/me/transactions', ({ request }) => {
     const month = new URL(request.url).searchParams.get('month');

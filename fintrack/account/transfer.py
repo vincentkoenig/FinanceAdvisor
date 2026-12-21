@@ -116,7 +116,7 @@ def export_user_data(user):
         "savings_plans": [
             {"asset_ref": asset_ref[p.asset_id], "amount": p.amount, "day_of_month": p.day_of_month,
              "start_date": _iso(p.start_date), "last_executed": _iso(p.last_executed),
-             "active": bool(p.active)}
+             "active": bool(p.active), "via_import": bool(p.via_import)}
             for p in savings_plans
         ],
         "watchlist": [
@@ -265,7 +265,8 @@ def import_user_data(user, data):
     for entry in data.savings_plans:
         _create(SavingsPlan, user_id=user_id, asset_id=asset_ids[entry.asset_ref], amount=entry.amount,
                 day_of_month=entry.day_of_month, start_date=entry.start_date,
-                last_executed=entry.last_executed, active=entry.active)
+                last_executed=entry.last_executed, active=entry.active,
+                via_import=entry.via_import)
     for entry in data.watchlist:
         _create(Watchlist, user_id=user_id, asset_id=asset_ids[entry.asset_ref],
                 price_added=entry.price_added, added_at=entry.added_at, target_price=entry.target_price,

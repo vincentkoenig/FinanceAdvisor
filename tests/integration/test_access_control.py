@@ -70,7 +70,7 @@ PROTECTED_ROUTES = [r for r in all_routes()
 ME_READ_ROUTES = [r for r in PROTECTED_ROUTES
                   if r[1].startswith('/api/v1/me') and r[2] == 'GET' and '<' not in r[1]]
 # Pflicht-Parameter einzelner Routen (Kursdaten und Zeichnungen gibt es nur zu einem Symbol)
-QUERY = {'/api/v1/me/trading/chart': '?symbol=TEST', '/api/v1/me/trading/drawings': '?symbol=TEST',
+QUERY = {'/api/v1/me/assets/logo': '?symbol=UNBEKANNT', '/api/v1/me/trading/chart': '?symbol=TEST', '/api/v1/me/trading/drawings': '?symbol=TEST',
          '/api/v1/me/trading/search': '?query=test', '/api/v1/me/trading/paper/quote': '?symbol=TEST',
          '/api/v1/me/trading/screener': '?universe=dax'}
 
@@ -152,7 +152,7 @@ class TestForeignUserData:
         response = client.get(rule + QUERY.get(rule, ''))
 
         # Kurse kommen nicht aus Nutzerdaten; ohne Testkurse antworten Chart und Kursabfrage mit einem Fehler
-        assert response.status_code == {'/api/v1/me/trading/chart': 404, '/api/v1/me/trading/paper/quote': 502}.get(rule, 200)
+        assert response.status_code == {'/api/v1/me/assets/logo': 404, '/api/v1/me/trading/chart': 404, '/api/v1/me/trading/paper/quote': 502}.get(rule, 200)
         for marker in FOREIGN_MARKERS:
             assert marker not in response.data, f'{rule} liefert fremde Daten: {marker!r}'
 

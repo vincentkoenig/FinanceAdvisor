@@ -90,6 +90,7 @@ class ExportSavingsPlan(_Entry):
     start_date: Optional[datetime] = None
     last_executed: Optional[datetime] = None
     active: bool = True
+    via_import: bool = False
 
 
 class ExportWatchlistItem(_Entry):

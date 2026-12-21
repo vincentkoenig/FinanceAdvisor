@@ -43,6 +43,8 @@ export type SavingsPlan = {
   day_of_month: number;
   last_executed: string | null;
   is_due: boolean;
+  /** Läuft beim Broker, Käufe kommen nur über den Import */
+  via_import?: boolean;
 };
 
 export type CategoryType = 'income' | 'fixed_expense' | 'variable_expense';

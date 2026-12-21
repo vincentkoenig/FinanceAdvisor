@@ -199,8 +199,26 @@ export function useSetTarget() {
 export function useCreatePlan() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (body: { asset_id: number; amount: number; day_of_month: number }) =>
+    mutationFn: (body: { asset_id: number; amount: number; day_of_month: number; via_import?: boolean }) =>
       api('/me/savings-plans', { method: 'POST', body }),
+    onSuccess: () => invalidate(keys.savingsPlans),
+  });
+}
+
+/** An regelmäßigen Käufen erkannter Sparplan */
+export type PlanSuggestion = {
+  key: string; asset_id: number; asset_name: string; asset_symbol: string;
+  amount: number; day_of_month: number; count: number; last_date: string;
+};
+
+// Beginnt wie keys.savingsPlans, damit es nach Anlegen und Löschen neu lädt
+export const usePlanSuggestions = () =>
+  useQuery({ queryKey: [...keys.savingsPlans, 'suggestions'], queryFn: () => api<PlanSuggestion[]>('/me/savings-plans/suggestions'), staleTime: 60_000 });
+
+export function useDismissPlan() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (suggestion: PlanSuggestion) => api('/me/contracts/suggestions/dismissed', { method: 'POST', body: { keys: [suggestion.key] } }),
     onSuccess: () => invalidate(keys.savingsPlans),
   });
 }

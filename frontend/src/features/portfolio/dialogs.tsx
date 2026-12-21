@@ -6,6 +6,7 @@ import {
   type SearchResult, type WatchItem, ensureAsset, useAsset, useAssetSearch, useBuy, useCreatePlan, useDeletePlan, useLots, useSell, useSetTarget, useUnwatch, useWatch, useWatchlist,
 } from '../../api/portfolio';
 import type { SavingsPlan } from '../../api/overview';
+import { AssetLogo } from '../../components/AssetLogo';
 import { Dialog } from '../../components/Dialog';
 import { Loaded } from '../../components/Loaded';
 import { Actions, type Errors, Field, apiErrors, describe, positive } from '../../components/form';
@@ -156,7 +157,7 @@ export function PositionDialog({ row, onClose }: { row: PositionRow; onClose: ()
     }
   };
 
-  const lead = <span className="token" aria-hidden="true">{token(row.symbol, row.name)}</span>;
+  const lead = <AssetLogo symbol={row.symbol} name={row.name} />;
   return (
     <Dialog title={row.name} onClose={onClose} busy={busy} lead={lead}>
       <form className="dialog-form" onSubmit={submit} noValidate>
@@ -275,7 +276,7 @@ export function WatchDialog({ item, onClose }: { item: WatchItem; onClose: () =>
     onError: (error) => setErrors({ form: error.message }),
   });
 
-  const lead = <span className="token" aria-hidden="true">{token(item.symbol, item.name)}</span>;
+  const lead = <AssetLogo symbol={item.symbol} name={item.name} />;
   return (
     <Dialog title={item.name} onClose={onClose} busy={busy} lead={lead}>
       <div className="dialog-form">
