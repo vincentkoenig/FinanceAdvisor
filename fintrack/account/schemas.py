@@ -32,6 +32,8 @@ class ExportProfile(_Entry):
     investment_horizon: Optional[str] = None
     # Seit dem Pauschbetrag für Verheiratete; ältere Dateien haben das Feld nicht
     tax_joint: bool = False
+    # Einnahmen ab diesem Tag zählen zum nächsten Monat; ältere Dateien haben das Feld nicht
+    income_from_day: Optional[int] = Field(default=25, ge=15, le=28)
 
 
 class ExportCategory(_Entry):

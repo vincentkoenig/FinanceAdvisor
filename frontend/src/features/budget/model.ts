@@ -17,7 +17,9 @@ function nextMonthKey(month: Date) {
 /** Zählt die Buchung im Monat mit? Pausierte nur, wenn die Pause erst nach dem Monat begann */
 export function counts(booking: Booking, month: Date) {
   if (!booking.is_paused) return true;
-  return Boolean(booking.paused_at && booking.paused_at >= nextMonthKey(month));
+  // Vom Vormonat mitgebrachte Einnahmen richten sich nach dem Monat, in dem sie eingingen
+  const from = booking.carried_from ? monthStart(month, -1) : month;
+  return Boolean(booking.paused_at && booking.paused_at >= nextMonthKey(from));
 }
 
 export type MonthTotals = { income: number; fixed: number; variable: number; left: number };
@@ -51,12 +53,13 @@ export function mainCategory(categoryId: number | undefined, categories: Categor
   return own.parent_id === null ? own : categories.find((c) => c.id === own.parent_id) ?? own;
 }
 
-/** Ausgaben (oder mit kind 'income' die Einnahmen) des Monats je Hauptkategorie, größte zuerst */
+/** Ausgaben des Monats je Hauptkategorie, größte zuerst; Einnahmen je Unterkategorie (Gehalt, BU-Rente, …) */
 export function byCategory(bookings: Booking[], categories: Category[], month: Date, kind: 'expense' | 'income' = 'expense') {
   const totals = new Map<string, number>();
   for (const b of bookings) {
     if ((b.category_type === 'income') !== (kind === 'income') || b.is_transfer || !counts(b, month)) continue;
-    const label = mainCategory(b.category_id, categories)?.name ?? b.category_name ?? 'Ohne Kategorie';
+    const main = kind === 'income' ? null : mainCategory(b.category_id, categories)?.name;
+    const label = main ?? b.category_name ?? 'Ohne Kategorie';
     totals.set(label, (totals.get(label) ?? 0) + b.amount);
   }
   return [...totals].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
@@ -64,6 +67,7 @@ export function byCategory(bookings: Booking[], categories: Category[], month: D
 
 /** Tag, an dem die Buchung im Monat anfällt; wiederkehrende am Tag ihres Starts (höchstens Monatsende) */
 export function dayInMonth(booking: Booking, month: Date) {
+  if (booking.carried_from) return booking.carried_from;
   if (!booking.is_recurring) return booking.date;
   const start = Number(booking.date.slice(8, 10));
   const last = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();

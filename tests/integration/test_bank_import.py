@@ -74,7 +74,7 @@ class TestPreview:
         assert rows[('Vermieter Müller', 0)]['covered_by']['description'] == 'Miete'
         # REWE kennt FinTrack aus einer früheren Buchung
         assert rows[('REWE Markt', 0)]['category_id'] == cats['food']
-        assert rows[('Beispiel Arbeitgeber GmbH', 0)]['category_id'] is None
+        assert rows[('Beispiel Arbeitgeber GmbH', 0)]['category_id'] == cats['income']
         # Zwei gleiche Kaffees am selben Tag sind zwei Umsätze, keine Dublette
         assert rows[('Café Mitte', 0)]['key'] != rows[('Café Mitte', 1)]['key']
         assert data['counts'] == {'new': 4, 'covered': 1, 'duplicate': 0}

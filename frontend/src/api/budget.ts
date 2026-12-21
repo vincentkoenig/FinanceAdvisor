@@ -26,6 +26,16 @@ function useRefresh() {
   return () => Promise.all([keys.bookings, keys.budgetSummary, keys.balances, keys.wealth].map((queryKey) => client.invalidateQueries({ queryKey })));
 }
 
+/** Ab welchem Tag Einnahmen zum nächsten Monat zählen (null = nach Kalendermonat) */
+export function useBudgetSettings() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (income_from_day: number | null) =>
+      api<{ income_from_day: number | null }>('/me/budget/settings', { method: 'PUT', body: { income_from_day } }),
+    onSuccess: refresh,
+  });
+}
+
 export type NewBooking = {
   category_id: number;
   amount: number;

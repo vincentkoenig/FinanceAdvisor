@@ -14,8 +14,8 @@ from flask_login import current_user
 # Lokale Imports
 from fintrack.api import ApiError, parse_body, parse_query
 from fintrack.auth.session import get_own, protect_blueprint
-from fintrack.budget.schemas import BalanceCreate, CategoryCreate, CategoryUpdate, MonthQuery, TransactionCreate, TransactionUpdate
-from fintrack.budget.service import CashLedger, calculate_budget_summary, create_default_categories, wealth_series
+from fintrack.budget.schemas import BalanceCreate, BudgetSettings, CategoryCreate, CategoryUpdate, MonthQuery, TransactionCreate, TransactionUpdate
+from fintrack.budget.service import CashLedger, calculate_budget_summary, create_default_categories, month_entries, wealth_series
 from fintrack.extensions import db
 from fintrack.models import AccountBalance, Category, CategoryRule, Contract, Transaction
 
@@ -175,7 +175,8 @@ def get_transactions():
     """
     Alle eigenen Buchungen mit Kategoriename und -typ.
     Optionaler Query-Parameter 'month' filtert auf einen Monat,
-    z.B. /api/v1/me/transactions?month=2026-07
+    z.B. /api/v1/me/transactions?month=2026-07 (Regeln: budget/service.month_entries).
+    carried_from: echter Tag einer Einnahme, die vom Ende des Vormonats in diesen Monat zählt.
     Wiederkehrende Buchungen werden automatisch für jeden Monat
     mitgezählt, der zwischen ihrem Start- und optionalem Enddatum liegt,
     auch wenn dafür kein eigener Eintrag in der DB existiert. Pausierte
@@ -190,19 +191,12 @@ def get_transactions():
 
     if month:
         year, month_num = map(int, month.split('-'))
-        month_start = datetime(year, month_num, 1)
-        month_end = datetime(year + 1, 1, 1) if month_num == 12 else datetime(year, month_num + 1, 1)
-
-        one_time = Transaction.query.filter_by(user_id=user_id, is_recurring=False) \
-            .filter(Transaction.date >= month_start, Transaction.date < month_end).all()
-
-        recurring = Transaction.query.filter_by(user_id=user_id, is_recurring=True) \
-            .filter(Transaction.date < month_end) \
-            .filter(db.or_(Transaction.end_date.is_(None), Transaction.end_date >= month_start)) \
-            .all()
-
-        transactions = one_time + recurring
+        entries = month_entries(user_id, datetime(year, month_num, 1))
+        transactions = [transaction for transaction, _, _ in entries]
+        # Einnahmen vom Ende des Vormonats, die zu diesem Monat zählen: ihr echter Tag
+        carried = {transaction.id: day.isoformat() for transaction, _, day in entries if day.month != month_num}
     else:
+        carried = {}
         transactions = Transaction.query.filter_by(user_id=user_id).order_by(Transaction.date.desc()).all()
 
     result = []
@@ -222,7 +216,8 @@ def get_transactions():
             "category_id": transaction.category_id,
             "category_name": category.name if category else None,
             "category_type": category.type if category else None,
-            "is_transfer": bool(category and category.is_transfer)
+            "is_transfer": bool(category and category.is_transfer),
+            "carried_from": carried.get(transaction.id)
         })
 
     return jsonify(result), 200
@@ -348,6 +343,14 @@ def get_budget_summary():
     Berechnungslogik aus budget/service.py, die auch der MCP-Server nutzt.
     """
     return jsonify(calculate_budget_summary(current_user.id)), 200
+
+
+@bp.route('/me/budget/settings', methods=['PUT'])
+def update_budget_settings():
+    """Ab welchem Tag Einnahmen zum nächsten Monat zählen; leer = nach Kalendermonat."""
+    current_user.income_from_day = parse_body(BudgetSettings).income_from_day
+    db.session.commit()
+    return jsonify({"income_from_day": current_user.income_from_day}), 200
 
 
 # ─── KONTOSTÄNDE ──────────────────────────────────────────────────────────────

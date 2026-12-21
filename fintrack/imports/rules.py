@@ -35,6 +35,18 @@ MERCHANTS = {
 }
 
 
+# Bekannte Einnahmen je Unterkategorie (nur, wenn der Nutzer eine so benannte hat)
+INCOME = {
+    'Gehalt': ['gehalt', 'lohn', 'lohn/gehalt', 'bezüge'],
+    'BU-Rente': ['bu-rente', 'berufsunfähigkeitsrente', 'invaliditätsrente'],
+    'Rente': ['rente', 'deutsche rentenversicherung'],
+    'Arbeitslosengeld': ['bundesagentur für arbeit', 'bundesagentur fuer arbeit', 'arbeitslosengeld'],
+    'Kindergeld': ['kindergeld', 'familienkasse'],
+    'Krankengeld': ['krankengeld'],
+    'Dividenden': ['dividende', 'kupon oder dividende'],
+}
+
+
 def _compile(pattern):
     return re.compile(r'(?<![\wäöüß])' + re.escape(pattern.lower()) + r'(?![\wäöüß])')
 
@@ -64,6 +76,10 @@ class RuleBook:
             category_id = names.get((main.lower(), sub.lower()))
             if category_id:
                 builtin += [(_compile(p), len(p), False, category_id) for p in patterns]
+        income_names = {c.name.strip().lower(): c.id for c in categories if c.type == 'income' and not c.is_transfer}
+        for name, patterns in INCOME.items():
+            if name.lower() in income_names:
+                builtin += [(_compile(p), len(p), True, income_names[name.lower()]) for p in patterns]
         # Längstes Muster zuerst
         self.own = sorted(own, key=lambda r: -r[1])
         self.builtin = sorted(builtin, key=lambda r: -r[1])

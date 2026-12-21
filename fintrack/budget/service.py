@@ -8,7 +8,7 @@ from bisect import bisect_right
 from calendar import monthrange
 from datetime import date, datetime, timedelta
 
-from fintrack.models import db, AccountBalance, Transaction, Category
+from fintrack.models import db, AccountBalance, Transaction, Category, User
 from fintrack.portfolio.history import portfolio_value_series
 
 
@@ -28,6 +28,50 @@ def runs_in_month(transaction, month_start, month_end):
     )
 
     return starts_before_month_end and no_end_or_ends_after_month_start and not_paused_this_month
+
+
+def next_month(month_start):
+    return datetime(month_start.year + month_start.month // 12, month_start.month % 12 + 1, 1)
+
+
+def previous_month(month_start):
+    return datetime(month_start.year - (month_start.month == 1), (month_start.month - 2) % 12 + 1, 1)
+
+
+def day_in_month(transaction, month_start):
+    """Tag einer wiederkehrenden Buchung in diesem Monat (am 31. gestartet: im Februar am Monatsletzten)."""
+    last = monthrange(month_start.year, month_start.month)[1]
+    return date(month_start.year, month_start.month, min(transaction.date.day, last))
+
+
+def month_entries(user_id, month_start):
+    """
+    Alles, was im Haushaltsbuch zu diesem Monat gehört, als Liste von (Buchung, Kategorie, Tag).
+    Ausgaben und Umbuchungen zählen in ihrem Kalendermonat. Einnahmen ab User.income_from_day
+    zählen zum nächsten Monat: Das Gehalt vom 28. November ist das Geld für Dezember. Der Tag
+    bleibt dabei der echte (28. November). Pausierte wiederkehrende Buchungen sind enthalten.
+    """
+    user = db.session.get(User, user_id)
+    from_day = user.income_from_day if user else None
+    categories = {c.id: c for c in Category.query.filter_by(user_id=user_id).all()}
+    before, after = previous_month(month_start), next_month(month_start)
+
+    def shifts(category, day):
+        return bool(from_day and category and category.type == 'income' and not category.is_transfer and day >= from_day)
+
+    entries = []
+    for transaction in Transaction.query.filter_by(user_id=user_id, is_recurring=False) \
+            .filter(Transaction.date >= before, Transaction.date < after).all():
+        category = categories.get(transaction.category_id)
+        if shifts(category, transaction.date.day) == (transaction.date < month_start):
+            entries.append((transaction, category, transaction.date.date()))
+
+    for transaction in Transaction.query.filter_by(user_id=user_id, is_recurring=True).all():
+        category = categories.get(transaction.category_id)
+        runs_from = before if shifts(category, transaction.date.day) else month_start
+        if transaction.date < next_month(runs_from) and (transaction.end_date is None or transaction.end_date >= runs_from):
+            entries.append((transaction, category, day_in_month(transaction, runs_from)))
+    return entries
 
 
 def cash_movements(user_id, today):
@@ -150,7 +194,9 @@ def calculate_budget_summary(user_id):
         Transaction.user_id == user_id, Transaction.is_recurring.is_(False),
         Transaction.date < datetime.combine(ledger.today + timedelta(days=1), datetime.min.time()),
     ).order_by(Transaction.date.desc()).first()
+    user = db.session.get(User, user_id)
     cash = {
+        "income_from_day": user.income_from_day if user else None,
         "cash_balance": ledger.on(ledger.today),
         "cash_as_of": ledger.balance_days[-1].isoformat() if ledger.balances else None,
         "last_booking": last_booking.date.date().isoformat() if last_booking else None,
@@ -173,13 +219,18 @@ def calculate_budget_summary(user_id):
     recurring_transactions = Transaction.query.filter_by(user_id=user_id, is_recurring=True).all()
 
     cumulative_balance = 0
-    current_month_balance = 0
-    current_month_income = 0
-    current_month_fixed = 0
-    current_month_variable = 0
+    current = {'income': 0, 'fixed_expense': 0, 'variable_expense': 0}
 
     today = datetime.now()
-    current_month_start = datetime(today.year, today.month, 1)
+
+    # Aufschlüsselung des laufenden Monats, mit den Einnahmen vom Ende des Vormonats
+    for transaction, category, day in month_entries(user_id, datetime(today.year, today.month, 1)):
+        if category is None or category.is_transfer:
+            continue
+        occurrence = datetime(day.year, day.month, 1)
+        if transaction.is_recurring and not runs_in_month(transaction, occurrence, next_month(occurrence)):
+            continue
+        current[category.type] += transaction.amount
 
     year = first_transaction.date.year
     month = first_transaction.date.month
@@ -189,7 +240,6 @@ def calculate_budget_summary(user_id):
         month_end = datetime(year + 1, 1, 1) if month == 12 else datetime(year, month + 1, 1)
 
         month_total = 0
-        is_current_month = (month_start == current_month_start)
 
         all_relevant_transactions = []
 
@@ -209,19 +259,7 @@ def calculate_budget_summary(user_id):
             sign = 1 if category_type == 'income' else -1
             month_total += sign * transaction.amount
 
-            # Nur für den aktuellen Monat die Aufschlüsselung nach Typ befüllen
-            if is_current_month:
-                if category_type == 'income':
-                    current_month_income += transaction.amount
-                elif category_type == 'fixed_expense':
-                    current_month_fixed += transaction.amount
-                elif category_type == 'variable_expense':
-                    current_month_variable += transaction.amount
-
         cumulative_balance += month_total
-
-        if is_current_month:
-            current_month_balance = month_total
 
         if month == 12:
             year += 1
@@ -231,10 +269,10 @@ def calculate_budget_summary(user_id):
 
     return {
         "cumulative_balance": round(cumulative_balance, 2),
-        "current_month_balance": round(current_month_balance, 2),
-        "current_month_income": round(current_month_income, 2),
-        "current_month_fixed": round(current_month_fixed, 2),
-        "current_month_variable": round(current_month_variable, 2),
+        "current_month_balance": round(current['income'] - current['fixed_expense'] - current['variable_expense'], 2),
+        "current_month_income": round(current['income'], 2),
+        "current_month_fixed": round(current['fixed_expense'], 2),
+        "current_month_variable": round(current['variable_expense'], 2),
         **cash,
     }
 

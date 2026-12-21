@@ -20,7 +20,7 @@ const initialData = () => ({
     { asset_id: 2, name: 'Bitcoin', symbol: 'BTC-EUR', asset_type: 'crypto', quantity: 0.1, avg_buy_price: 50000, current_price: 40000, previous_close: null as number | null, bought_at: null, status: 'owned' },
   ],
   summary: {
-    cumulative_balance: 2000, cash_balance: 2000 as number | null, cash_as_of: '2026-10-01' as string | null, last_booking: '2026-10-28' as string | null, current_month_balance: 1000, current_month_income: 3000,
+    income_from_day: 25 as number | null, cumulative_balance: 2000, cash_balance: 2000 as number | null, cash_as_of: '2026-10-01' as string | null, last_booking: '2026-10-28' as string | null, current_month_balance: 1000, current_month_income: 3000,
     current_month_fixed: 1200, current_month_variable: 800,
   },
   balances: [
@@ -187,7 +187,7 @@ function contract(fields: Partial<Contract> & Pick<Contract, 'id' | 'name' | 'ca
 type Txn = {
   id: number; amount: number; description: string | null; date: string; end_date: string | null;
   is_recurring: boolean; is_paused: boolean; paused_at: string | null;
-  category_id: number; category_name: string | null; category_type: string | null;
+  category_id: number; category_name: string | null; category_type: string | null; carried_from?: string | null;
 };
 
 // Wie die API: einmalige Buchungen im Monat, wiederkehrende in jedem Monat, in dem sie laufen
@@ -195,6 +195,7 @@ function inMonth(t: Txn, month: string) {
   const [y, m] = month.split('-').map(Number);
   const start = `${month}-01`;
   const end = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
+  if (t.carried_from) return t.carried_from < start && t.carried_from.slice(0, 7) === new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
   if (!t.is_recurring) return t.date >= start && t.date < end;
   return t.date < end && (t.end_date === null || t.end_date >= start);
 }
@@ -239,6 +240,11 @@ export const handlers = [
 
   http.get('/api/v1/me/positions', () => HttpResponse.json(data.positions)),
   http.get('/api/v1/me/budget/summary', () => HttpResponse.json(data.summary)),
+  http.put('/api/v1/me/budget/settings', async ({ request }) => {
+    const body = (await request.json()) as { income_from_day: number | null };
+    data.summary.income_from_day = body.income_from_day;
+    return HttpResponse.json(body);
+  }),
   http.get('/api/v1/me/portfolio/history', () => HttpResponse.json(data.history)),
   http.get('/api/v1/me/portfolio/performance', () => HttpResponse.json(data.performance)),
   http.get('/api/v1/me/wealth/history', () => HttpResponse.json(data.wealth)),

@@ -63,8 +63,30 @@ describe('Haushaltsbuch', () => {
     const panel = await screen.findByRole('region', { name: 'Ausgaben nach Kategorie' });
     await user.click(within(panel).getByRole('button', { name: 'Einnahmen' }));
     expect(panel).toHaveAccessibleName('Einnahmen nach Kategorie');
-    await waitFor(() => expect(panel).toHaveTextContent('Einkommen3.000,00 €'));
+    await waitFor(() => expect(panel).toHaveTextContent('Lohn3.000,00 €'));
     expect(panel).toHaveTextContent('Einnahmen gesamt3.000,00 €');
+  });
+
+  it('zeigt Einnahmen vom Ende des Vormonats im Monat, für den sie zählen', async () => {
+    data.transactions.push({
+      id: 14, amount: 500, description: 'Prämie', date: '2026-09-28', end_date: null, is_recurring: false, is_paused: false, paused_at: null,
+      category_id: 1, category_name: 'Lohn', category_type: 'income', carried_from: '2026-09-28',
+    });
+    renderApp('/budget');
+    const panel = await hero();
+    await waitFor(() => expect(panel).toHaveTextContent('Einnahmen 3.500,00 €'));
+    expect(within(table()).getByRole('row', { name: /Prämie/ })).toHaveTextContent('28.09.Prämiezählt für Oktober');
+  });
+
+  it('stellt um, ab wann Einnahmen zum nächsten Monat zählen', async () => {
+    renderApp('/budget');
+    const user = userEvent.setup();
+    const panel = await hero();
+    await waitFor(() => expect(panel).toHaveTextContent('Einnahmen ab dem 25. zählen zum nächsten Monat'));
+    await user.click(within(panel).getByRole('button', { name: 'Ändern' }));
+    await user.selectOptions(await screen.findByLabelText('Zum nächsten Monat zählen'), '');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(panel).toHaveTextContent('Einnahmen zählen in ihrem Kalendermonat'));
   });
 
   it('listet die Buchungen des Monats, wiederkehrende an ihrem Tag', async () => {
